@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+ortools>=9.10
+pydantic>=2.9.0
+reportlab>=4.2.0
+python-pptx>=1.0.2
+
+# test-only (not needed to run the service itself, only test_exports.py)
+pypdf>=5.0.0
