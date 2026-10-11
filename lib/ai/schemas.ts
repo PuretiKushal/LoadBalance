@@ -7,6 +7,21 @@ import { z } from "zod";
  * and falls back — never passes through unvalidated AI output.
  */
 
+export const bulkCourseListSchema = z.object({
+  courses: z
+    .array(
+      z.object({
+        code: z.string().min(1),
+        name: z.string().min(1),
+        type: z.enum(["theory", "lab"]).default("theory"),
+        requiredHours: z.number().positive(),
+        sessionsPerWeek: z.number().int().positive(),
+      })
+    )
+    .min(1),
+});
+export type BulkCourseList = z.infer<typeof bulkCourseListSchema>;
+
 export const lessonPlanSchema = z.object({
   title: z.string(),
   durationMinutes: z.number().positive(),
