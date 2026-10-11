@@ -4,6 +4,8 @@ import { getDepartmentSetupSummary } from "@/lib/scheduling/setup";
 import { getLatestSimulation } from "@/lib/scheduling/actions";
 import { SectionForm, CourseForm, TimeSlotForm, QualifyForm, CoordinatorForm } from "./SetupForms";
 import { SimulationPanel } from "./SimulationPanel";
+import { BulkCourseImport } from "./BulkCourseImport";
+import { BulkQualifyGrid } from "./BulkQualifyGrid";
 
 export default async function SchedulePage() {
   const profile = await requireRole(["hod", "admin"]);
@@ -50,6 +52,7 @@ export default async function SchedulePage() {
       <div className="card panel" style={{ marginBottom: "1.5rem" }}>
         <h3>2. Courses ({summary.courses.length})</h3>
         <CourseForm />
+        <BulkCourseImport />
         {summary.courses.length > 0 && (
           <table style={{ marginTop: "1rem" }}>
             <thead>
@@ -90,7 +93,10 @@ export default async function SchedulePage() {
         ) : summary.courses.length === 0 || summary.sections.length === 0 ? (
           <p style={{ fontSize: ".85rem", color: "var(--paper-dim)" }}>Add at least one course and section first.</p>
         ) : (
-          <QualifyForm summary={summary} />
+          <>
+            <QualifyForm summary={summary} />
+            <BulkQualifyGrid summary={summary} />
+          </>
         )}
         {summary.qualifications.length > 0 && (
           <table style={{ marginTop: "1rem" }}>
