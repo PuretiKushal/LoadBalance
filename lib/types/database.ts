@@ -78,6 +78,7 @@ export interface Database {
           name: string;
           department_id: string;
           branch: string;
+          year: number;
           semester: number;
           academic_year: string;
           coordinator_id: string | null;
@@ -88,6 +89,7 @@ export interface Database {
           name: string;
           department_id: string;
           branch: string;
+          year?: number;
           semester: number;
           academic_year: string;
           coordinator_id?: string | null;

@@ -29,7 +29,7 @@ function ErrorText({ error }: { error?: string }) {
 export function SectionForm() {
   const [state, action] = useFormState<ActionState, FormData>(async (_prev, fd) => (await createSection(fd)) ?? {}, {});
   return (
-    <form action={action} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 90px 120px auto", gap: "8px", alignItems: "end" }}>
+    <form action={action} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 90px 90px 120px auto", gap: "8px", alignItems: "end" }}>
       <div className="field" style={{ marginBottom: 0 }}>
         <label>Section name</label>
         <input name="name" required placeholder="III AI-A" />
@@ -37,6 +37,15 @@ export function SectionForm() {
       <div className="field" style={{ marginBottom: 0 }}>
         <label>Branch</label>
         <input name="branch" required placeholder="CSE-AI" />
+      </div>
+      <div className="field" style={{ marginBottom: 0 }}>
+        <label>Year</label>
+        <select name="year" required defaultValue="1">
+          <option value="1">I</option>
+          <option value="2">II</option>
+          <option value="3">III</option>
+          <option value="4">IV</option>
+        </select>
       </div>
       <div className="field" style={{ marginBottom: 0 }}>
         <label>Semester</label>

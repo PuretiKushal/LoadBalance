@@ -22,6 +22,7 @@ async function requireHodDepartment(): Promise<
 const sectionSchema = z.object({
   name: z.string().min(1, "Section name is required"),
   branch: z.string().min(1, "Branch is required"),
+  year: z.coerce.number().int().min(1).max(4),
   semester: z.coerce.number().int().positive(),
   academicYear: z.string().min(1, "Academic year is required"),
 });
@@ -33,6 +34,7 @@ export async function createSection(formData: FormData) {
   const parsed = sectionSchema.safeParse({
     name: formData.get("name"),
     branch: formData.get("branch"),
+    year: formData.get("year"),
     semester: formData.get("semester"),
     academicYear: formData.get("academicYear"),
   });
@@ -43,6 +45,7 @@ export async function createSection(formData: FormData) {
     department_id: auth.departmentId,
     name: parsed.data.name,
     branch: parsed.data.branch,
+    year: parsed.data.year,
     semester: parsed.data.semester,
     academic_year: parsed.data.academicYear,
   });
@@ -89,6 +92,91 @@ export async function createCourse(formData: FormData) {
 
   revalidatePath("/schedule");
   return { success: true };
+}
+
+const bulkCourseRowSchema = z.object({
+  code: z.string().min(1, "Course code is required"),
+  name: z.string().min(1, "Course name is required"),
+  type: z.enum(["theory", "lab"]).default("theory"),
+  requiredHours: z.coerce.number().positive(),
+  sessionsPerWeek: z.coerce.number().int().positive(),
+});
+const bulkCourseSchema = z.object({ courses: z.array(bulkCourseRowSchema).min(1) });
+
+/**
+ * Lets the HOD skip the AI step entirely for data they've already got in a
+ * clean format: one course per line, comma-separated
+ * "code, name, type, hours/session, sessions/week" (type optional, defaults
+ * to theory). No network call, no cost, instant — the AI path below is only
+ * for text that ISN'T already this tidy.
+ */
+export async function parseCoursesAsCsv(rawText: string) {
+  const lines = rawText.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return { error: "Paste at least one course line" };
+
+  const courses = lines.map((line) => {
+    const cols = line.split(",").map((c) => c.trim());
+    return {
+      code: cols[0] ?? "",
+      name: cols[1] ?? "",
+      type: (cols[2]?.toLowerCase() === "lab" ? "lab" : "theory") as "theory" | "lab",
+      requiredHours: Number(cols[3]) || 1,
+      sessionsPerWeek: Number(cols[4]) || 3,
+    };
+  });
+
+  const parsed = bulkCourseSchema.safeParse({ courses });
+  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  return { success: true as const, courses: parsed.data.courses };
+}
+
+/**
+ * The AI path: for anything NOT already in that clean CSV shape — copied
+ * from an email, an old timetable PDF, a messy spreadsheet dump. Auth-gated
+ * the same as every other HOD-only action here, even though the AI call
+ * itself doesn't touch the database — this still costs a Groq call and
+ * shouldn't be reachable by non-HOD sessions.
+ */
+export async function parseCoursesWithAiAction(rawText: string) {
+  const auth = await requireHodDepartment();
+  if (!auth.ok) return { error: auth.error };
+  if (!rawText.trim()) return { error: "Paste some course information first" };
+
+  const { parseCoursesWithAI } = await import("@/lib/ai/bulkImport");
+  const result = await parseCoursesWithAI(rawText);
+  if (!result.ok) return { error: result.error };
+  return { success: true as const, courses: result.data.courses };
+}
+
+/**
+ * The actual insert, shared by both parsing paths above — neither path
+ * writes to the database directly; the HOD always reviews/edits the parsed
+ * rows in the UI first, and THIS is what runs once they confirm. Same
+ * required_hours/qualification_notes encoding as the single-course form.
+ */
+export async function bulkCreateCourses(rows: unknown) {
+  const auth = await requireHodDepartment();
+  if (!auth.ok) return { error: auth.error };
+
+  const parsed = bulkCourseSchema.safeParse({ courses: rows });
+  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (parsed.data.courses.length === 0) return { error: "No courses to add" };
+
+  const supabase = createClient();
+  const { error } = await supabase.from("courses").insert(
+    parsed.data.courses.map((c) => ({
+      department_id: auth.departmentId,
+      code: c.code,
+      name: c.name,
+      type: c.type,
+      required_hours: c.requiredHours,
+      qualification_notes: `sessions_per_week:${c.sessionsPerWeek}`,
+    }))
+  );
+  if (error) return { error: error.message };
+
+  revalidatePath("/schedule");
+  return { success: true as const, count: parsed.data.courses.length };
 }
 
 /**
@@ -164,6 +252,43 @@ export async function qualifyFacultyForCourse(formData: FormData) {
 
   revalidatePath("/schedule");
   return { success: true };
+}
+
+const bulkQualifySchema = z.object({
+  sectionId: z.string().min(1),
+  pairs: z.array(z.object({ facultyId: z.string().min(1), courseId: z.string().min(1) })).min(1),
+});
+
+/**
+ * One section at a time, multiple faculty/course cells at once — e.g. "for
+ * Section III AI-A, Dr. Smith teaches Data Structures and OS, Prof. Jones
+ * teaches Databases" all saved in one click instead of one qualify-form
+ * submission per pairing. Upsert with ignoreDuplicates so re-saving a grid
+ * that already has some cells checked never errors on the unique
+ * (faculty_id, course_id, section_id) constraint — it just adds what's new.
+ */
+export async function bulkQualifyFaculty(input: unknown) {
+  const auth = await requireHodDepartment();
+  if (!auth.ok) return { error: auth.error };
+
+  const parsed = bulkQualifySchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.errors[0].message };
+
+  const supabase = createClient();
+  const { error } = await supabase.from("faculty_courses").upsert(
+    parsed.data.pairs.map((p) => ({
+      faculty_id: p.facultyId,
+      course_id: p.courseId,
+      section_id: parsed.data.sectionId,
+      is_qualified: true,
+      is_active_assignment: true,
+    })),
+    { onConflict: "faculty_id,course_id,section_id", ignoreDuplicates: true }
+  );
+  if (error) return { error: error.message };
+
+  revalidatePath("/schedule");
+  return { success: true as const, count: parsed.data.pairs.length };
 }
 
 const assignCoordinatorSchema = z.object({
