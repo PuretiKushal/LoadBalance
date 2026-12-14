@@ -82,6 +82,10 @@ create trigger protect_profile_privileges
   before update on public.profiles
   for each row execute function public.prevent_profile_privilege_escalation();
 
+-- Account creation is performed by trusted server actions with the service role.
+-- Do not let an authenticated HOD insert arbitrary profiles or self-assign admin.
+drop policy if exists "profiles: HOD can insert within own department" on public.profiles;
+
 drop policy if exists "profiles: update own row only" on public.profiles;
 create policy "profiles: update own non-privileged fields"
   on public.profiles
