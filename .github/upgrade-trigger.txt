@@ -1,1 +1,0 @@
-Trigger isolated Next.js 16 dependency upgrade workflow.
