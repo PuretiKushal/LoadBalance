@@ -37,12 +37,9 @@ export async function AppShell({
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   let demoRole: "hod" | "faculty" | "coordinator" | null = null;
-  if (user) {
-    const { data: profile } = await supabase.from("profiles").select("department_id, role, is_coordinator").eq("id", user.id).maybeSingle();
-    if (profile?.department_id) {
-      const { data: department } = await supabase.from("departments").select("is_demo").eq("id", profile.department_id).maybeSingle();
-      if (department?.is_demo) demoRole = profile.role === "hod" || profile.role === "admin" ? "hod" : profile.is_coordinator ? "coordinator" : "faculty";
-    }
+  if (user?.app_metadata?.demo_mode === true) {
+    const { data: profile } = await supabase.from("profiles").select("role, is_coordinator").eq("id", user.id).maybeSingle();
+    if (profile) demoRole = profile.role === "hod" || profile.role === "admin" ? "hod" : profile.is_coordinator ? "coordinator" : "faculty";
   }
 
   const baseNav = role === "faculty" ? FACULTY_NAV : HOD_NAV;
