@@ -216,6 +216,21 @@ export async function generateStandardTimeSlots(formData: FormData) {
   }
 
   const supabase = await createClient();
+
+  // Generating the grid is a one-time setup action. Inserting another
+  // identical grid would create overlapping slots and make optimization
+  // misleading, so block duplicates until an explicit editor/reset flow
+  // exists.
+  const { count, error: countError } = await supabase
+    .from("time_slots")
+    .select("id", { count: "exact", head: true })
+    .eq("department_id", auth.departmentId);
+
+  if (countError) return { error: "Could not check the existing time-slot grid. Please try again." };
+  if ((count ?? 0) > 0) {
+    return { error: "A time-slot grid already exists. Editing or replacing it isn't available yet, so no additional slots were added." };
+  }
+
   const { error } = await supabase.from("time_slots").insert(rows);
   if (error) return { error: error.message };
 
