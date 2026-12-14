@@ -32,6 +32,7 @@ export interface Database {
           name: string;
           hod_id: string | null;
           access_code: string;
+          is_demo: boolean;
           created_at: string;
         };
         Insert: {
@@ -39,6 +40,7 @@ export interface Database {
           name: string;
           hod_id?: string | null;
           access_code: string;
+          is_demo?: boolean;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["departments"]["Insert"]>;
