@@ -53,7 +53,7 @@ export async function createLeaveRequest(formData: FormData) {
   const supabase = await createClient();
   const { data: hod } = await supabase
     .from("profiles")
-    .select("full_name")
+    .select("id, full_name")
     .eq("department_id", profile.department_id)
     .eq("role", "hod")
     .maybeSingle();
@@ -98,6 +98,28 @@ export async function createLeaveRequest(formData: FormData) {
     after: { type: "leave", startDate, endDate, mandatory },
   });
 
+  if (hod?.id) {
+    await notifyUser({
+      userId: hod.id,
+      eventType: "REQUEST_SUBMITTED",
+      subject: "A new faculty request needs review",
+      emailHtml: "<p>A faculty member submitted a new leave request. Open LoadBalance to review it.</p>",
+      whatsappText: "A new faculty leave request is waiting for your review in LoadBalance.",
+      payload: { requestId: request.id, requestType: "leave" },
+    });
+  }
+
+  if (hod?.id) {
+    await notifyUser({
+      userId: hod.id,
+      eventType: "REQUEST_SUBMITTED",
+      subject: "A new faculty request needs review",
+      emailHtml: "<p>A faculty member submitted a new request. Open LoadBalance to review it.</p>",
+      whatsappText: "A new faculty request is waiting for your review in LoadBalance.",
+      payload: { requestId: request.id, requestType: parsed.data.type },
+    });
+  }
+
   revalidatePath("/my-leave");
   return { success: true, requestId: request.id };
 }
@@ -127,7 +149,7 @@ export async function createGenericRequest(formData: FormData) {
   const supabase = await createClient();
   const { data: hod } = await supabase
     .from("profiles")
-    .select("full_name")
+    .select("id, full_name")
     .eq("department_id", profile.department_id)
     .eq("role", "hod")
     .maybeSingle();
@@ -199,7 +221,7 @@ export async function regenerateRequestText(requestId: string) {
 
   const { data: hod } = await supabase
     .from("profiles")
-    .select("full_name")
+    .select("id, full_name")
     .eq("department_id", profile.department_id)
     .eq("role", "hod")
     .maybeSingle();
