@@ -56,9 +56,17 @@ export async function callOptimizer(body: OptimizeRequestBody): Promise<Optimize
     );
   }
 
+  const apiKey = process.env.OPTIMIZER_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPTIMIZER_API_KEY is not configured on the Next.js server.");
+  }
+
   const response = await fetch(`${url}/optimize`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Optimizer-Key": apiKey,
+    },
     body: JSON.stringify(body),
     // Optimization can legitimately take a few seconds on a real timetable —
     // don't let Next.js's default fetch caching get in the way of a fresh solve.
