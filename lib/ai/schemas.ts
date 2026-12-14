@@ -103,7 +103,7 @@ export type HodAnalysis = z.infer<typeof hodAnalysisSchema>;
  * discriminated result instead of throwing — callers decide what "AI
  * output was garbage" means for their feature (usually: fall back).
  */
-export function parseAiJson<T>(schema: z.ZodType<T, z.ZodTypeDef, any>, raw: string): { ok: true; data: T } | { ok: false; error: string } {
+export function parseAiJson<T>(schema: z.ZodType<T, any>, raw: string): { ok: true; data: T } | { ok: false; error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -112,7 +112,7 @@ export function parseAiJson<T>(schema: z.ZodType<T, z.ZodTypeDef, any>, raw: str
   }
   const result = schema.safeParse(parsed);
   if (!result.success) {
-    return { ok: false, error: result.error.errors.map((e) => e.message).join("; ") };
+    return { ok: false, error: result.error.issues.map((e) => e.message).join("; ") };
   }
   return { ok: true, data: result.data };
 }
