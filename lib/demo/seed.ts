@@ -13,6 +13,8 @@ function unwrap(result: any, label: string): any {
 
 export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, existingOwner = false) {
   const admin = createServiceRoleClient() as any;
+  let departmentId: string | null = null;
+  try {
   const suffix = randomUUID().slice(0, 8);
   const department = unwrap(
     await admin.from("departments").insert({
@@ -24,7 +26,7 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
     "Create demo department"
   );
 
-  const departmentId = department.id as string;
+  departmentId = department.id as string;
   const ownerProfile = {
     id: ownerId,
     email: ownerEmail,
@@ -295,4 +297,16 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
   );
 
   return { departmentId, simulationId: simulation.id, role: "hod" as DemoRole };
+  } catch (error) {
+    if (departmentId) {
+      const { error: cleanupError } = await admin.rpc("cleanup_demo_workspace_seed", {
+        p_department_id: departmentId,
+        p_owner_id: ownerId,
+      });
+      if (cleanupError) {
+        throw new Error(`Demo setup failed and automatic cleanup also failed: ${cleanupError.message}`, { cause: error });
+      }
+    }
+    throw error;
+  }
 }
