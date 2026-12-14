@@ -5,7 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/server";
 
 type DemoRole = "hod" | "faculty" | "coordinator";
 
-function unwrap<T>(result: { data: T | null; error: { message: string } | null }, label: string): T {
+function unwrap(result: any, label: string): any {
   if (result.error || result.data == null) throw new Error(`${label}: ${result.error?.message ?? "No data returned"}`);
   return result.data;
 }
