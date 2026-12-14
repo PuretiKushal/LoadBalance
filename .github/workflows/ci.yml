@@ -30,6 +30,8 @@ jobs:
           }
           NODE
       - run: npm run typecheck
+      - name: Test demo authorization and seed policies
+        run: npm run test:demo
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
