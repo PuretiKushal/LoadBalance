@@ -95,6 +95,10 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
     "Assign demo coordinator"
   );
   unwrap(
+    await admin.from("profiles").update({ is_coordinator: true, coordinator_section_id: sections[1].id }).eq("id", facultyIds[2]).select("id").single(),
+    "Assign second demo coordinator"
+  );
+  unwrap(
     await admin.from("departments").update({ hod_id: ownerId }).eq("id", departmentId).select("id").single(),
     "Assign demo HOD"
   );
