@@ -46,7 +46,7 @@ export async function createLeaveRequest(formData: FormData) {
     mandatory: formData.get("mandatory") === "on",
     reason: formData.get("reason"),
   });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { startDate, endDate, mandatory, reason } = parsed.data;
   if (!profile.department_id) return { error: "Your account isn't linked to a department yet" };
 
@@ -121,7 +121,7 @@ export async function createGenericRequest(formData: FormData) {
     type: formData.get("type"),
     details: formData.get("details"),
   });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (!profile.department_id) return { error: "Your account isn't linked to a department yet" };
 
   const supabase = await createClient();
@@ -237,7 +237,7 @@ export async function updateRequestBody(requestId: string, formData: FormData) {
   if (!profile) return { error: "Not signed in" };
 
   const parsed = editBodySchema.safeParse({ body: formData.get("body") });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
   const { data: request, error: fetchError } = await supabase
