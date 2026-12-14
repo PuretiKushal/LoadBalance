@@ -10,14 +10,12 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@hookform/resolvers": "^3.9.0",
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.114.0",
     "next": "16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.53.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
@@ -30,5 +28,9 @@
   },
   "engines": {
     "node": ">=22.0.0 <23"
+  },
+  "overrides": {
+    "postcss-selector-parser": "6.1.6",
+    "source-map-js": "1.2.2"
   }
 }
