@@ -1,274 +1,198 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BackgroundEffects, ThemeToggle } from "@/components/BackgroundEffects";
 
 type Role = "hod" | "faculty" | "coordinator";
-type Tab = "overview" | "timetable" | "optimizer" | "requests";
+type Page = "dashboard" | "schedule" | "imports" | "optimizer" | "requests" | "copilot" | "settings";
+type Faculty = { id: number; name: string; designation: string; hours: number; limit: number; skills: string[] };
+type Course = { code: string; name: string; type: string; hours: number; sessions: number };
+type Section = { name: string; branch: string; semester: number; students: number };
 
-const faculty = [
-  { id: "f1", name: "Dr. Ananya Rao", title: "Assistant Professor", base: 18, limit: 16, assigned: "Algorithms, DBMS, Project Lab" },
-  { id: "f2", name: "Prof. Kiran Kumar", title: "Associate Professor", base: 16, limit: 16, assigned: "Operating Systems, Networks" },
-  { id: "f3", name: "Dr. Meera Das", title: "Professor", base: 12, limit: 16, assigned: "Machine Learning, Mentoring" },
-  { id: "f4", name: "Mr. Arjun Nair", title: "Assistant Professor", base: 14, limit: 16, assigned: "Full Stack, Programming Lab" },
+const initialFaculty: Faculty[] = [
+  { id: 1, name: "Dr. Ananya Rao", designation: "Assistant Professor", hours: 18, limit: 16, skills: ["CS501", "CS503", "CS505"] },
+  { id: 2, name: "Prof. Kiran Kumar", designation: "Associate Professor", hours: 16, limit: 16, skills: ["CS502", "CS504"] },
+  { id: 3, name: "Dr. Meera Das", designation: "Professor", hours: 12, limit: 16, skills: ["CS503", "CS506"] },
+  { id: 4, name: "Mr. Arjun Nair", designation: "Assistant Professor", hours: 14, limit: 16, skills: ["CS505", "CS507"] },
 ];
-
-const schedule = [
+const initialCourses: Course[] = [
+  { code: "CS501", name: "Design & Analysis of Algorithms", type: "Theory", hours: 1, sessions: 4 },
+  { code: "CS502", name: "Database Management Systems", type: "Theory", hours: 1, sessions: 4 },
+  { code: "CS503", name: "Operating Systems", type: "Theory", hours: 1, sessions: 4 },
+  { code: "CS504", name: "Computer Networks", type: "Theory", hours: 1, sessions: 3 },
+  { code: "CS505", name: "Full Stack Development Lab", type: "Lab", hours: 2, sessions: 2 },
+  { code: "CS506", name: "Machine Learning", type: "Theory", hours: 1, sessions: 3 },
+];
+const initialSections: Section[] = [{ name: "III CSE-AI A", branch: "CSE-AI", semester: 5, students: 62 }, { name: "III CSE-AI B", branch: "CSE-AI", semester: 5, students: 58 }];
+const initialRequests = [
+  { id: 1, name: "Dr. Meera Das", type: "Leave", date: "18 Dec 2026", detail: "Personal appointment; coverage plan attached.", status: "Pending" },
+  { id: 2, name: "Prof. Kiran Kumar", type: "Duty swap", date: "21 Dec 2026", detail: "Swap Monday period 2 with Wednesday period 3.", status: "Pending" },
+  { id: 3, name: "Dr. Ananya Rao", type: "Workload review", date: "16 Dec 2026", detail: "Request to review lab contact hours.", status: "Approved" },
+];
+const nav: Record<Role, { page: Page; label: string; icon: string }[]> = {
+  hod: [
+    { page: "dashboard", label: "Dashboard", icon: "▦" }, { page: "schedule", label: "Schedule", icon: "▤" },
+    { page: "imports", label: "Imports", icon: "⇧" }, { page: "optimizer", label: "Optimizer", icon: "✳" },
+    { page: "requests", label: "Requests", icon: "✎" }, { page: "settings", label: "Settings", icon: "⚙" },
+  ],
+  faculty: [
+    { page: "dashboard", label: "My Schedule", icon: "▤" }, { page: "requests", label: "My Requests", icon: "✎" },
+    { page: "copilot", label: "AI Copilot", icon: "✧" }, { page: "settings", label: "Settings", icon: "⚙" },
+  ],
+  coordinator: [
+    { page: "dashboard", label: "Section Overview", icon: "▦" }, { page: "schedule", label: "Section Timetable", icon: "▤" },
+    { page: "requests", label: "Notices", icon: "✎" }, { page: "settings", label: "Settings", icon: "⚙" },
+  ],
+};
+const timetable = [
   ["Monday", "09:00–09:50", "Design & Analysis of Algorithms", "A-201", "Dr. Ananya Rao"],
   ["Monday", "09:50–10:40", "Database Management Systems", "A-201", "Prof. Kiran Kumar"],
   ["Monday", "10:50–11:40", "Operating Systems", "A-202", "Dr. Meera Das"],
   ["Tuesday", "09:00–09:50", "Computer Networks", "A-202", "Prof. Kiran Kumar"],
-  ["Tuesday", "11:40–12:30", "Machine Learning Lab", "AI Lab 1", "Dr. Meera Das"],
+  ["Tuesday", "11:40–13:20", "Full Stack Development Lab", "AI Lab 1", "Mr. Arjun Nair"],
   ["Wednesday", "09:50–10:40", "Design & Analysis of Algorithms", "A-201", "Dr. Ananya Rao"],
-  ["Wednesday", "13:30–14:20", "Full Stack Development", "AI Lab 1", "Mr. Arjun Nair"],
+  ["Wednesday", "13:30–14:20", "Machine Learning", "A-202", "Dr. Meera Das"],
   ["Thursday", "10:50–11:40", "Database Management Systems", "A-202", "Prof. Kiran Kumar"],
   ["Friday", "09:00–09:50", "Operating Systems", "A-201", "Dr. Meera Das"],
-  ["Friday", "13:30–14:20", "Project Lab", "AI Lab 1", "Dr. Ananya Rao"],
+  ["Friday", "13:30–15:10", "Project Lab", "AI Lab 1", "Dr. Ananya Rao"],
 ];
 
-const navByRole: Record<Role, { id: Tab; label: string; icon: string }[]> = {
-  hod: [
-    { id: "overview", label: "Dashboard", icon: "▦" },
-    { id: "timetable", label: "Timetable", icon: "▤" },
-    { id: "optimizer", label: "Optimizer", icon: "✳" },
-    { id: "requests", label: "Requests", icon: "✎" },
-  ],
-  faculty: [
-    { id: "overview", label: "My workload", icon: "▦" },
-    { id: "timetable", label: "My schedule", icon: "▤" },
-    { id: "requests", label: "My requests", icon: "✎" },
-  ],
-  coordinator: [
-    { id: "overview", label: "Section overview", icon: "▦" },
-    { id: "timetable", label: "Section timetable", icon: "▤" },
-    { id: "requests", label: "Notices", icon: "✎" },
-  ],
-};
-
-const roleNames: Record<Role, string> = { hod: "HOD", faculty: "Faculty", coordinator: "Coordinator" };
+function Panel({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
+  return <section className="card panel" style={{ marginBottom: "1.2rem" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}><h3>{title}</h3>{action}</div>{children}</section>;
+}
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="field"><label>{label}</label>{children}</div>;
+}
 
 export function DemoExperience() {
   const [role, setRole] = useState<Role>("hod");
-  const [tab, setTab] = useState<Tab>("overview");
-  const [proposal, setProposal] = useState<"ready" | "previewed" | "approved">("ready");
-  const [requestStatus, setRequestStatus] = useState<"Pending" | "Approved" | "Rejected">("Pending");
-  const [requestText, setRequestText] = useState("");
+  const [page, setPage] = useState<Page>("dashboard");
+  const [faculty, setFaculty] = useState(initialFaculty);
+  const [courses, setCourses] = useState(initialCourses);
+  const [sections, setSections] = useState(initialSections);
+  const [requests, setRequests] = useState(initialRequests);
+  const [approved, setApproved] = useState(false);
+  const [previewed, setPreviewed] = useState(false);
   const [notice, setNotice] = useState("");
-  const [showGuide, setShowGuide] = useState(true);
+  const [courseForm, setCourseForm] = useState({ code: "", name: "", type: "Theory", hours: "1", sessions: "3" });
+  const [sectionForm, setSectionForm] = useState({ name: "", branch: "CSE-AI", semester: "5", students: "60" });
+  const [requestForm, setRequestForm] = useState({ type: "Leave", date: "", detail: "" });
+  const [copilotType, setCopilotType] = useState("Lesson plan");
+  const [copilotTopic, setCopilotTopic] = useState("Design & Analysis of Algorithms");
+  const [copilotOutput, setCopilotOutput] = useState("");
+  const [activeImport, setActiveImport] = useState("courses");
 
-  const currentFaculty = role === "faculty" ? faculty[0] : faculty[2];
-  const workloads = useMemo(
-    () => faculty.map((person) => ({
-      ...person,
-      hours: proposal === "approved" && person.id === "f1" ? 16 : proposal === "approved" && person.id === "f3" ? 14 : person.base,
-    })),
-    [proposal]
-  );
-  const over = workloads.filter((person) => person.hours > person.limit).length;
-  const within = workloads.filter((person) => person.hours <= person.limit).length;
+  const pending = requests.filter((r) => r.status === "Pending").length;
+  const over = faculty.filter((f) => (approved && f.id === 1 ? 16 : f.hours) > f.limit).length;
+  const title = nav[role].find((item) => item.page === page)?.label ?? "Dashboard";
+  const roleName = role === "hod" ? "HOD" : role === "faculty" ? "Faculty" : "Coordinator";
+  const myFaculty = faculty[0];
+  const workload = useMemo(() => faculty.map((f) => ({ ...f, shownHours: approved && f.id === 1 ? 16 : approved && f.id === 3 ? 14 : f.hours })), [faculty, approved]);
 
-  function notify(message: string) {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 3200);
+  function toast(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
+  function changeRole(next: Role) { setRole(next); setPage("dashboard"); }
+  function reset() {
+    setFaculty(initialFaculty); setCourses(initialCourses); setSections(initialSections); setRequests(initialRequests);
+    setApproved(false); setPreviewed(false); setCopilotOutput(""); toast("Demo data restored.");
   }
-
-  function changeRole(next: Role) {
-    setRole(next);
-    setTab("overview");
-    setShowGuide(true);
-  }
-
-  function runOptimizer() {
-    setProposal("previewed");
-    notify("A lower-disruption proposal is ready to review.");
-  }
-
-  function approveProposal() {
-    setProposal("approved");
-    notify("Sample plan approved. Workload figures have been updated locally.");
-  }
-
-  function submitRequest(event: React.FormEvent<HTMLFormElement>) {
+  function addCourse(event: React.FormEvent) {
     event.preventDefault();
-    if (!requestText.trim()) return;
-    setRequestStatus("Pending");
-    setRequestText("");
-    notify("Sample request submitted. It exists only in this browser demo.");
+    if (!courseForm.code.trim() || !courseForm.name.trim()) return;
+    if (courses.some((c) => c.code.toLowerCase() === courseForm.code.toLowerCase())) { toast("A course with that code already exists."); return; }
+    setCourses((items) => [...items, { ...courseForm, code: courseForm.code.toUpperCase(), hours: Number(courseForm.hours), sessions: Number(courseForm.sessions) }]);
+    setCourseForm({ code: "", name: "", type: "Theory", hours: "1", sessions: "3" }); toast("Course added to local demo data.");
+  }
+  function addSection(event: React.FormEvent) {
+    event.preventDefault();
+    if (!sectionForm.name.trim()) return;
+    setSections((items) => [...items, { ...sectionForm, semester: Number(sectionForm.semester), students: Number(sectionForm.students) }]);
+    setSectionForm({ name: "", branch: "CSE-AI", semester: "5", students: "60" }); toast("Section added to local demo data.");
+  }
+  function submitRequest(event: React.FormEvent) {
+    event.preventDefault();
+    setRequests((items) => [{ id: Math.max(0, ...items.map((r) => r.id)) + 1, name: "Dr. Ananya Rao", ...requestForm, status: "Pending" }, ...items]);
+    setRequestForm({ type: "Leave", date: "", detail: "" }); toast("Sample request submitted locally.");
+  }
+  function importSample() {
+    if (activeImport === "courses") setCourses(initialCourses);
+    if (activeImport === "sections") setSections(initialSections);
+    if (activeImport === "qualifications") setFaculty(initialFaculty);
+    toast("Sample " + activeImport + " dataset loaded. Existing demo data replaced.");
   }
 
-  const pageTitle =
-    tab === "overview" ? (role === "hod" ? "Department overview" : role === "faculty" ? "My workload" : "Section overview") :
-    tab === "timetable" ? (role === "coordinator" ? "Section timetable" : role === "faculty" ? "My schedule" : "Weekly timetable") :
-    tab === "optimizer" ? "Workload optimizer" : role === "faculty" ? "My requests" : "Requests & notices";
-
-  return (
-    <>
-      <style>{`
-        .demo-layout{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 68px);position:relative;z-index:1}
-        .demo-side{padding:1.5rem 1rem;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:1.5rem}
-        .demo-main{padding:2rem clamp(1rem,3vw,3rem) 4rem;min-width:0}
-        .demo-nav{display:flex;flex-direction:column;gap:4px}
-        .demo-nav button{display:flex;align-items:center;gap:10px;text-align:left;border:0;border-left:2px solid transparent;background:transparent;color:var(--paper-dim);padding:.72rem .7rem;border-radius:4px;font-size:.84rem}
-        .demo-nav button.active{color:var(--teal);background:var(--teal-dim);border-left-color:var(--teal)}
-        .demo-panel{background:color-mix(in srgb,var(--paper) 3%,transparent);border:1px solid var(--line);border-radius:6px;padding:1.25rem;min-width:0}
-        .demo-muted{color:var(--paper-dim)}
-        .demo-label{font:600 .64rem var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--paper-dim)}
-        .demo-table-wrap{overflow-x:auto}
-        .demo-table{width:100%;border-collapse:collapse;min-width:620px;font-size:.82rem}
-        .demo-table th,.demo-table td{text-align:left;padding:.8rem .7rem;border-bottom:1px solid var(--line);white-space:nowrap}
-        .demo-table th{font:600 .62rem var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--paper-dim)}
-        .demo-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:1.2rem}
-        .demo-stat{background:var(--ink);padding:1.1rem}
-        .demo-stat strong{display:block;font:700 1.9rem var(--font-display);margin:.4rem 0}
-        .demo-progress{height:7px;background:var(--line);border-radius:10px;overflow:hidden;min-width:80px}
-        .demo-progress span{display:block;height:100%;border-radius:10px;background:var(--teal)}
-        .demo-topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem}
-        .demo-role-select{background:var(--ink-2);color:var(--paper);border:1px solid var(--line);padding:.55rem .7rem;border-radius:4px}
-        .demo-action{border:1px solid var(--line);background:transparent;color:var(--paper);padding:.65rem .9rem;border-radius:3px;font:600 .66rem var(--font-mono);letter-spacing:.05em;text-transform:uppercase}
-        .demo-action.primary{background:var(--paper);color:var(--ink);border-color:var(--paper)}
-        .demo-action:disabled{opacity:.45;cursor:not-allowed}
-        .demo-callout{border:1px solid color-mix(in srgb,var(--teal) 35%,transparent);background:var(--teal-dim);padding:1rem;border-radius:5px}
-        .demo-two-col{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(250px,1fr);gap:1rem}
-        .demo-toast{position:fixed;right:20px;bottom:20px;z-index:60;background:var(--paper);color:var(--ink);padding:.85rem 1rem;border-radius:5px;box-shadow:0 10px 30px #0004;font-size:.82rem;max-width:min(420px,calc(100vw - 40px))}
-        @media(max-width:850px){.demo-layout{grid-template-columns:1fr}.demo-side{position:static;padding:.7rem 1rem;border-right:0;border-bottom:1px solid var(--line)}.demo-nav{flex-direction:row;overflow-x:auto}.demo-nav button{white-space:nowrap}.demo-two-col{grid-template-columns:1fr}}
-        @media(max-width:600px){.demo-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-main{padding:1.3rem 1rem 3rem}.demo-topbar h1{font-size:1.35rem}}
-      `}</style>
-      <nav className="topnav">
-        <a href="/" className="logo" style={{ textDecoration: "none" }}>Load<span>Balance</span></a>
-        <div className="nav-right">
-          <span className="demo-badge">Interactive demo · sample data</span>
-          <label className="demo-label" htmlFor="demo-role">View as</label>
-          <select id="demo-role" className="demo-role-select" value={role} onChange={(event) => changeRole(event.target.value as Role)}>
-            <option value="hod">HOD</option>
-            <option value="faculty">Faculty</option>
-            <option value="coordinator">Coordinator</option>
-          </select>
-        </div>
-      </nav>
-      <div className="demo-layout">
-        <aside className="demo-side">
-          <div>
-            <div className="demo-label" style={{ padding: ".4rem .7rem", marginBottom: ".45rem" }}>Demo workspace</div>
-            <div className="demo-nav">
-              {navByRole[role].map((item) => (
-                <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>
-                  <span>{item.icon}</span>{item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div style={{ marginTop: "auto", borderTop: "1px solid var(--line)", padding: ".9rem .65rem 0" }}>
-            <div className="avatar">{role === "hod" ? "AR" : role === "faculty" ? "AR" : "MD"}</div>
-            <div style={{ marginTop: ".65rem", fontSize: ".82rem", fontWeight: 600 }}>{role === "hod" ? "Demo HOD" : role === "faculty" ? "Dr. Ananya Rao" : "Dr. Meera Das"}</div>
-            <div className="demo-muted" style={{ fontSize: ".7rem", marginTop: ".2rem" }}>{roleNames[role]} · CSE-AI</div>
-            <div className="demo-label" style={{ marginTop: "1rem", lineHeight: 1.7 }}>No account needed<br/>Nothing is saved to a server</div>
-          </div>
-        </aside>
-        <main className="demo-main">
-          <div className="demo-topbar">
-            <div>
-              <div className="demo-label">CSE-AI · Academic year 2026–27</div>
-              <h1 style={{ fontFamily: "var(--font-display)", fontSize: "1.6rem", marginTop: ".35rem" }}>{pageTitle}</h1>
-              <p className="demo-muted" style={{ fontSize: ".84rem", marginTop: ".35rem" }}>Explore realistic sample workflows. All actions are simulated locally.</p>
-            </div>
-            <button className="demo-action" onClick={() => { setProposal("ready"); setRequestStatus("Pending"); setShowGuide(true); notify("Demo restored to its original sample state."); }}>↻ Reset demo</button>
-          </div>
-
-          {showGuide && tab === "overview" && (
-            <div className="demo-callout" style={{ marginBottom: "1.2rem", display: "flex", justifyContent: "space-between", gap: "1rem", alignItems: "flex-start" }}>
-              <div>
-                <strong style={{ fontSize: ".86rem" }}>Welcome to the guided demo</strong>
-                <p style={{ fontSize: ".8rem", marginTop: ".35rem", lineHeight: 1.6 }}>Switch between HOD, Faculty and Coordinator views. Explore the timetable, review the optimizer proposal and try a sample request. No login or database writes are involved.</p>
-              </div>
-              <button className="demo-action" onClick={() => setShowGuide(false)}>Dismiss</button>
-            </div>
-          )}
-
-          {tab === "overview" && role === "hod" && (
-            <>
-              <div className="demo-stat-grid">
-                <div className="demo-stat"><span className="demo-label">Faculty over limit</span><strong style={{ color: "var(--flag)" }}>{over}</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>of {faculty.length} faculty</span></div>
-                <div className="demo-stat"><span className="demo-label">At limit</span><strong style={{ color: "var(--hold)" }}>1</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>weekly capacity</span></div>
-                <div className="demo-stat"><span className="demo-label">Within limit</span><strong style={{ color: "var(--teal)" }}>{within - 1}</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>healthy workload</span></div>
-                <div className="demo-stat"><span className="demo-label">Pending requests</span><strong>{requestStatus === "Pending" ? 1 : 0}</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>awaiting review</span></div>
-              </div>
-              <div className="demo-two-col">
-                <section className="demo-panel">
-                  <h3>Faculty workload</h3>
-                  <div className="demo-table-wrap"><table className="demo-table"><thead><tr><th>Faculty</th><th>Weekly hours</th><th>Limit</th><th>Status</th></tr></thead><tbody>
-                    {workloads.map((person) => <tr key={person.id}><td><strong>{person.name}</strong><div className="demo-muted" style={{ fontSize: ".7rem", marginTop: ".2rem" }}>{person.title}</div></td><td>{person.hours}h<div className="demo-progress" style={{ marginTop: ".45rem" }}><span style={{ width: Math.min(100, person.hours / person.limit * 100) + "%", background: person.hours > person.limit ? "var(--flag)" : person.hours === person.limit ? "var(--hold)" : "var(--teal)" }} /></div></td><td>{person.limit}h</td><td><span className={person.hours > person.limit ? "pill flag" : person.hours === person.limit ? "pill hold" : "pill teal"}>{person.hours > person.limit ? "Over" : person.hours === person.limit ? "At limit" : "Within"}</span></td></tr>)}
-                  </tbody></table></div>
-                </section>
-                <section className="demo-panel">
-                  <h3>Needs your attention</h3>
-                  <div style={{ padding: ".8rem 0", borderBottom: "1px solid var(--line)" }}><span className="pill flag">Overload</span><p style={{ fontSize: ".83rem", marginTop: ".5rem" }}>Dr. Ananya Rao is 2 hours above the weekly cap.</p><button className="demo-action" style={{ marginTop: ".7rem" }} onClick={() => setTab("optimizer")}>Review proposal →</button></div>
-                  <div style={{ padding: ".8rem 0" }}><span className="pill hold">Leave request</span><p style={{ fontSize: ".83rem", marginTop: ".5rem" }}>Dr. Meera Das requested leave for Friday.</p><button className="demo-action" style={{ marginTop: ".7rem" }} onClick={() => setTab("requests")}>Review request →</button></div>
-                </section>
-              </div>
-            </>
-          )}
-
-          {tab === "overview" && role === "faculty" && (
-            <>
-              <div className="demo-stat-grid">
-                <div className="demo-stat"><span className="demo-label">Weekly hours</span><strong>{proposal === "approved" ? 16 : currentFaculty.base}h</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>current allocation</span></div>
-                <div className="demo-stat"><span className="demo-label">Workload limit</span><strong>{currentFaculty.limit}h</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>designation cap</span></div>
-                <div className="demo-stat"><span className="demo-label">Scheduled periods</span><strong>16</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>across 5 days</span></div>
-                <div className="demo-stat"><span className="demo-label">Requests</span><strong>{requestStatus === "Pending" ? 1 : 0}</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>sample request</span></div>
-              </div>
-              <section className="demo-panel"><h3>Your workload summary</h3><p className="demo-muted" style={{ fontSize: ".82rem" }}>{currentFaculty.assigned}</p><div className="demo-progress" style={{ height: "12px", margin: "1rem 0" }}><span style={{ width: "100%" }} /></div><div style={{ display: "flex", justifyContent: "space-between", fontSize: ".78rem" }}><span>{proposal === "approved" ? "16" : currentFaculty.base} of 16 hours allocated</span><span style={{ color: "var(--teal)" }}>Within limit</span></div><button className="demo-action" style={{ marginTop: "1rem" }} onClick={() => setTab("timetable")}>View my timetable →</button></section>
-            </>
-          )}
-
-          {tab === "overview" && role === "coordinator" && (
-            <>
-              <div className="demo-stat-grid">
-                <div className="demo-stat"><span className="demo-label">Section</span><strong style={{ fontSize: "1.35rem" }}>III-A</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>CSE-AI · Semester 5</span></div>
-                <div className="demo-stat"><span className="demo-label">Students</span><strong>62</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>enrolled</span></div>
-                <div className="demo-stat"><span className="demo-label">Weekly periods</span><strong>30</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>including labs</span></div>
-                <div className="demo-stat"><span className="demo-label">Notices</span><strong>2</strong><span className="demo-muted" style={{ fontSize: ".72rem" }}>this week</span></div>
-              </div>
-              <section className="demo-panel"><h3>Coordinator tasks</h3><p className="demo-muted" style={{ fontSize: ".82rem", lineHeight: 1.7 }}>Review the section timetable, make sure faculty assignments are visible to students, and circulate the approved weekly plan.</p><button className="demo-action primary" style={{ marginTop: "1rem" }} onClick={() => setTab("timetable")}>Open section timetable →</button></section>
-            </>
-          )}
-
-          {tab === "timetable" && (
-            <section className="demo-panel">
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap", marginBottom: "1rem" }}><div><h3>{role === "coordinator" ? "III CSE-AI A · Full section timetable" : role === "faculty" ? "Dr. Ananya Rao · Teaching schedule" : "III CSE-AI · Published weekly plan"}</h3><p className="demo-muted" style={{ fontSize: ".75rem" }}>Sample plan · Version 4 · Monday to Friday</p></div><span className="pill teal">Published</span></div>
-              <div className="demo-table-wrap"><table className="demo-table"><thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Room</th><th>Faculty</th></tr></thead><tbody>{schedule.filter((row) => role !== "faculty" || row[4] === "Dr. Ananya Rao").map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody></table></div>
-            </section>
-          )}
-
-          {tab === "optimizer" && (
-            <div style={{ display: "grid", gap: "1rem" }}>
-              <section className="demo-panel">
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}><div><span className="demo-label">Optimizer proposal · LB-024</span><h3 style={{ marginTop: ".4rem" }}>Reduce overload with two assignment changes</h3><p className="demo-muted" style={{ fontSize: ".8rem" }}>The sample optimizer prioritizes the fewest changes while respecting faculty capacity.</p></div><span className={proposal === "approved" ? "pill teal" : "pill hold"}>{proposal === "approved" ? "Approved" : proposal === "previewed" ? "Preview ready" : "Awaiting review"}</span></div>
-                <div className="demo-stat-grid" style={{ marginTop: "1.2rem" }}><div className="demo-stat"><span className="demo-label">Changes proposed</span><strong>2</strong></div><div className="demo-stat"><span className="demo-label">Hours reassigned</span><strong>2h</strong></div><div className="demo-stat"><span className="demo-label">Faculty affected</span><strong>2</strong></div><div className="demo-stat"><span className="demo-label">New overloads</span><strong style={{ color: "var(--teal)" }}>0</strong></div></div>
-                <div className="demo-table-wrap"><table className="demo-table"><thead><tr><th>Faculty</th><th>Current</th><th>Proposed</th><th>Impact</th></tr></thead><tbody><tr><td>Dr. Ananya Rao</td><td>18h</td><td style={{ color: "var(--teal)" }}>{proposal === "approved" ? "16h" : "16h"}</td><td>Back within limit</td></tr><tr><td>Dr. Meera Das</td><td>12h</td><td>14h</td><td>Uses available capacity</td></tr></tbody></table></div>
-                {proposal === "ready" && <button className="demo-action primary" style={{ marginTop: "1.2rem" }} onClick={runOptimizer}>Preview proposed changes →</button>}
-                {proposal === "previewed" && <div style={{ display: "flex", gap: ".7rem", flexWrap: "wrap", marginTop: "1.2rem" }}><button className="demo-action primary" onClick={approveProposal}>Approve sample plan</button><button className="demo-action" onClick={() => { setProposal("ready"); notify("Proposal returned to its initial state."); }}>Discard preview</button></div>}
-                {proposal === "approved" && <p style={{ color: "var(--teal)", fontSize: ".82rem", marginTop: "1rem" }}>✓ Sample plan approved. The dashboard now reflects the balanced workload. This change is local to this demo.</p>}
-              </section>
-              <div className="demo-callout"><strong style={{ fontSize: ".82rem" }}>What this demonstrates</strong><p style={{ fontSize: ".78rem", lineHeight: 1.6, marginTop: ".35rem" }}>In the real application, the optimizer evaluates qualifications, existing assignments and weekly capacity before presenting a proposal. HOD approval is required before a plan becomes official.</p></div>
-            </div>
-          )}
-
-          {tab === "requests" && role !== "faculty" && (
-            <section className="demo-panel">
-              <h3>Faculty leave request</h3><p className="demo-muted" style={{ fontSize: ".78rem", marginBottom: "1rem" }}>Dr. Meera Das · Friday, 18 December · Personal leave</p>
-              <div className="demo-callout" style={{ background: "transparent", borderColor: "var(--line)" }}><div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}><div><strong style={{ fontSize: ".85rem" }}>Request status: {requestStatus}</strong><p className="demo-muted" style={{ fontSize: ".76rem", marginTop: ".35rem" }}>Reason: Personal appointment. Classes have a proposed coverage plan.</p></div><span className={requestStatus === "Pending" ? "pill hold" : "pill teal"}>{requestStatus}</span></div></div>
-              {requestStatus === "Pending" ? <div style={{ display: "flex", gap: ".7rem", marginTop: "1rem" }}><button className="demo-action primary" onClick={() => { setRequestStatus("Approved"); notify("Sample leave request approved."); }}>Approve request</button><button className="demo-action" onClick={() => { setRequestStatus("Rejected"); notify("Sample leave request rejected."); }}>Reject request</button></div> : <button className="demo-action" style={{ marginTop: "1rem" }} onClick={() => setRequestStatus("Pending")}>Restore pending request</button>}
-            </section>
-          )}
-
-          {tab === "requests" && role === "faculty" && (
-            <div className="demo-two-col">
-              <section className="demo-panel"><h3>Submit a leave request</h3><form onSubmit={submitRequest}><label className="demo-label" htmlFor="demo-reason">Reason / details</label><textarea id="demo-reason" rows={4} value={requestText} onChange={(event) => setRequestText(event.target.value)} placeholder="Add a short note for your HOD…" style={{ display: "block", width: "100%", margin: ".6rem 0 1rem", padding: ".8rem", color: "var(--paper)", background: "var(--ink-2)", border: "1px solid var(--line)", borderRadius: "4px", resize: "vertical" }} /><button className="demo-action primary" type="submit" disabled={!requestText.trim()}>Submit sample request</button></form><p className="demo-muted" style={{ fontSize: ".72rem", marginTop: ".8rem" }}>This is a local simulation. No request is sent or stored.</p></section>
-              <section className="demo-panel"><h3>Recent requests</h3><div style={{ padding: ".8rem 0", borderBottom: "1px solid var(--line)" }}><strong style={{ fontSize: ".82rem" }}>Friday leave request</strong><p className="demo-muted" style={{ fontSize: ".75rem", marginTop: ".3rem" }}>Personal leave · {requestStatus}</p></div><div style={{ padding: ".8rem 0" }}><strong style={{ fontSize: ".82rem" }}>Timetable adjustment</strong><p className="demo-muted" style={{ fontSize: ".75rem", marginTop: ".3rem" }}>Reviewed · Approved</p></div></section>
-            </div>
-          )}
-        </main>
+  return <>
+    <BackgroundEffects />
+    <nav className="topnav">
+      <a className="logo" href="/" style={{ textDecoration: "none" }}>Load<span>Balance</span></a>
+      <div className="nav-right">
+        <span className="demo-badge">DEMO · LOCAL SAMPLE DATA</span>
+        <ThemeToggle />
+        <label htmlFor="demo-role" style={{ fontSize: ".7rem", color: "var(--paper-dim)" }}>VIEW AS</label>
+        <select id="demo-role" value={role} onChange={(e) => changeRole(e.target.value as Role)} style={{ background: "var(--ink-2)", color: "var(--paper)", border: "1px solid var(--line)", padding: ".5rem", borderRadius: "3px" }}>
+          <option value="hod">HOD</option><option value="faculty">Faculty</option><option value="coordinator">Coordinator</option>
+        </select>
       </div>
-      {notice && <div className="demo-toast" role="status">{notice}</div>}
-    </>
-  );
+    </nav>
+    <div id="appShell">
+      <aside className="sidebar">
+        <div style={{ fontFamily: "var(--font-mono)", fontSize: ".62rem", color: "var(--paper-dim)", letterSpacing: ".1em", textTransform: "uppercase", padding: ".2rem .7rem .8rem" }}>Demo workspace</div>
+        {nav[role].map((item) => <button key={item.page} className={"side-link " + (page === item.page ? "active" : "")} onClick={() => setPage(item.page)}><span className="ic">{item.icon}</span>{item.label}{item.page === "requests" && pending > 0 && role === "hod" && <span className="side-badge">{pending}</span>}</button>)}
+        <div className="sidebar-bottom">
+          <div className="sidebar-user"><div className="avatar">{role === "hod" ? "AR" : role === "faculty" ? "AR" : "MD"}</div><div className="who"><b>{role === "hod" ? "Demo HOD" : role === "faculty" ? "Dr. Ananya Rao" : "Dr. Meera Das"}</b><span>{roleName} · CSE-AI</span></div></div>
+          <p style={{ fontSize: ".65rem", color: "var(--paper-dim)", padding: ".3rem .6rem", lineHeight: 1.5 }}>No account needed. Changes stay in this browser session.</p>
+          <button className="sidebar-signout" onClick={reset}>↻ Reset demo</button>
+        </div>
+      </aside>
+      <main className="main">
+        <div className="topbar"><div><h1>{role === "faculty" && page === "dashboard" ? "My Schedule" : title}</h1><p>CSE-AI · Academic year 2026–27 · Demo workspace</p></div><span className="pill teal">SIMULATED DATA</span></div>
+
+        {page === "dashboard" && role === "hod" && <>
+          <div className="stat-grid">
+            <div className="stat-card"><span className="lbl">Faculty Over Limit</span><span className="val flag">{over}</span><span className="sub">out of {faculty.length}</span></div>
+            <div className="stat-card"><span className="lbl">At Limit</span><span className="val" style={{ color: "var(--hold)" }}>{workload.filter((f) => f.shownHours === f.limit).length}</span></div>
+            <div className="stat-card"><span className="lbl">Within Limit</span><span className="val" style={{ color: "var(--teal)" }}>{workload.filter((f) => f.shownHours < f.limit).length}</span></div>
+            <div className="stat-card"><span className="lbl">Pending Requests</span><span className="val">{pending}</span><button className="btn-ghost btn-sm" onClick={() => setPage("requests")}>Review →</button></div>
+          </div>
+          <Panel title="Department setup progress"><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: ".7rem" }}>{[{label:"Sections",value:sections.length},{label:"Courses",value:courses.length},{label:"Time slots",value:30},{label:"Faculty",value:faculty.length},{label:"Qualifications",value:faculty.reduce((n,f)=>n+f.skills.length,0)}].map((x)=><div key={x.label} style={{ border:"1px solid var(--line)",padding:".9rem",borderRadius:"4px" }}><span className="lbl">{x.label}</span><div style={{ fontFamily:"var(--font-display)",fontSize:"1.5rem",marginTop:".4rem" }}>{x.value}</div></div>)}</div><button className="btn-ghost btn-sm" style={{ marginTop:"1rem" }} onClick={()=>setPage("schedule")}>Manage department setup →</button></Panel>
+          <Panel title="Faculty workload"><table><thead><tr><th>Faculty</th><th>Designation</th><th className="center">Hours</th><th className="center">Limit</th><th>Status</th></tr></thead><tbody>{workload.map((f)=><tr key={f.id}><td>{f.name}</td><td style={{color:"var(--paper-dim)"}}>{f.designation}</td><td className="center">{f.shownHours}h</td><td className="center">{f.limit}h</td><td><span className={"pill "+(f.shownHours>f.limit?"flag":f.shownHours===f.limit?"hold":"teal")}>{f.shownHours>f.limit?"Over":f.shownHours===f.limit?"At limit":"Within"}</span></td></tr>)}</tbody></table></Panel>
+          <Panel title="Needs your attention"><p style={{fontSize:".85rem",marginBottom:".8rem"}}>Dr. Ananya Rao is 2 hours above the weekly cap.</p><button className="btn-primary btn-sm" onClick={()=>setPage("optimizer")}>Open optimizer →</button></Panel>
+        </>}
+
+        {page === "dashboard" && role === "faculty" && <>
+          <div className="stat-grid" style={{gridTemplateColumns:"repeat(3,1fr)"}}><div className="stat-card"><span className="lbl">Weekly Hours</span><span className="val">{approved?16:myFaculty.hours}h</span></div><div className="stat-card"><span className="lbl">Workload Limit</span><span className="val">{myFaculty.limit}h</span></div><div className="stat-card"><span className="lbl">Status</span><span className="val" style={{color:"var(--teal)"}}>{approved?"Within":"Over"}</span></div></div>
+          <Panel title="My weekly timetable"><table><thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Room</th></tr></thead><tbody>{timetable.filter((r)=>r[4]==="Dr. Ananya Rao").map((r,i)=><tr key={i}><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></Panel>
+          <Panel title="Workload summary"><p style={{fontSize:".85rem",color:"var(--paper-dim)"}}>Teaching, lab and project supervision allocations for the current published plan.</p><div style={{height:"9px",background:"var(--line)",borderRadius:"9px",margin:"1rem 0"}}><div style={{height:"100%",width:(approved?100:112.5)+"%",maxWidth:"100%",background:"var(--teal)",borderRadius:"9px"}}/></div><span className="pill teal">Plan version 4 · Sample</span></Panel>
+        </>}
+
+        {page === "dashboard" && role === "coordinator" && <>
+          <div className="stat-grid"><div className="stat-card"><span className="lbl">Section</span><span className="val">III-A</span></div><div className="stat-card"><span className="lbl">Students</span><span className="val">62</span></div><div className="stat-card"><span className="lbl">Weekly Periods</span><span className="val">30</span></div><div className="stat-card"><span className="lbl">Notices</span><span className="val">2</span></div></div>
+          <Panel title="Coordinator overview"><p style={{fontSize:".85rem",color:"var(--paper-dim)"}}>Your section timetable is published as version 4. Review the weekly plan and circulate the latest copy to students.</p><button className="btn-primary btn-sm" style={{marginTop:"1rem"}} onClick={()=>setPage("schedule")}>Open section timetable →</button></Panel>
+        </>}
+
+        {page === "schedule" && role === "hod" && <>
+          <Panel title={"1. Sections ("+sections.length+")"}><form onSubmit={addSection} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:".7rem",alignItems:"end"}}><Field label="Section name"><input required value={sectionForm.name} onChange={e=>setSectionForm({...sectionForm,name:e.target.value})} placeholder="e.g. III CSE-AI C"/></Field><Field label="Branch"><input value={sectionForm.branch} onChange={e=>setSectionForm({...sectionForm,branch:e.target.value})}/></Field><Field label="Semester"><input type="number" min="1" max="8" value={sectionForm.semester} onChange={e=>setSectionForm({...sectionForm,semester:e.target.value})}/></Field><Field label="Students"><input type="number" min="1" value={sectionForm.students} onChange={e=>setSectionForm({...sectionForm,students:e.target.value})}/></Field><button className="btn-primary btn-sm" type="submit">Add section</button></form><table style={{marginTop:"1rem"}}><thead><tr><th>Name</th><th>Branch</th><th>Semester</th><th>Students</th></tr></thead><tbody>{sections.map((s,i)=><tr key={i}><td>{s.name}</td><td>{s.branch}</td><td>{s.semester}</td><td>{s.students}</td></tr>)}</tbody></table></Panel>
+          <Panel title={"2. Courses ("+courses.length+")"}><form onSubmit={addCourse} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:".7rem",alignItems:"end"}}><Field label="Course code"><input required value={courseForm.code} onChange={e=>setCourseForm({...courseForm,code:e.target.value})} placeholder="CS508"/></Field><Field label="Course name"><input required value={courseForm.name} onChange={e=>setCourseForm({...courseForm,name:e.target.value})} placeholder="Course title"/></Field><Field label="Type"><select value={courseForm.type} onChange={e=>setCourseForm({...courseForm,type:e.target.value})}><option>Theory</option><option>Lab</option><option>Project</option></select></Field><Field label="Hrs/session"><input type="number" min="1" max="4" value={courseForm.hours} onChange={e=>setCourseForm({...courseForm,hours:e.target.value})}/></Field><Field label="Sessions/week"><input type="number" min="1" max="8" value={courseForm.sessions} onChange={e=>setCourseForm({...courseForm,sessions:e.target.value})}/></Field><button className="btn-primary btn-sm" type="submit">Add course</button></form><table style={{marginTop:"1rem"}}><thead><tr><th>Code</th><th>Course</th><th>Type</th><th>Hours</th><th>Sessions/wk</th></tr></thead><tbody>{courses.map(c=><tr key={c.code}><td>{c.code}</td><td>{c.name}</td><td>{c.type}</td><td>{c.hours}</td><td>{c.sessions}</td></tr>)}</tbody></table></Panel>
+          <Panel title="3. Weekly time-slot grid"><p style={{fontSize:".84rem",color:"var(--paper-dim)"}}>30 generated periods · Monday–Saturday · 5 teaching periods/day. Breaks are excluded from teaching capacity.</p><div style={{display:"flex",gap:".5rem",flexWrap:"wrap",marginTop:"1rem"}}>{["Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><span key={d} className="pill teal">{d} · 5 periods</span>)}</div><button className="btn-ghost btn-sm" style={{marginTop:"1rem"}} onClick={()=>toast("Time-slot grid regenerated in this local demo.")}>Regenerate sample slots</button></Panel>
+          <Panel title="4. Faculty qualifications"><p style={{fontSize:".84rem",color:"var(--paper-dim)"}}>Current teaching eligibility matrix. Faculty are matched to courses using their qualifications.</p><table style={{marginTop:"1rem"}}><thead><tr><th>Faculty</th><th>Qualified courses</th><th>Weekly cap</th></tr></thead><tbody>{faculty.map(f=><tr key={f.id}><td>{f.name}</td><td>{f.skills.map(code=>courses.find(c=>c.code===code)?.code??code).join(", ")}</td><td>{f.limit}h</td></tr>)}</tbody></table><button className="btn-ghost btn-sm" style={{marginTop:"1rem"}} onClick={()=>toast("Qualification editor opened in the full application; this demo shows the seeded matrix.")}>Manage qualifications</button></Panel>
+          <Panel title="5. Section coordinators"><p style={{fontSize:".84rem",color:"var(--paper-dim)"}}>Dr. Meera Das → III CSE-AI A</p><button className="btn-ghost btn-sm" onClick={()=>toast("Coordinator assignment updated locally in the sample workspace.")}>Change assignment</button></Panel>
+        </>}
+
+        {page === "schedule" && role !== "hod" && <Panel title={role==="faculty"?"My teaching schedule":"III CSE-AI A · Full section timetable"}><table><thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Room</th><th>Faculty</th></tr></thead><tbody>{timetable.filter(r=>role!=="faculty"||r[4]==="Dr. Ananya Rao").map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table><button className="btn-ghost btn-sm" style={{marginTop:"1rem"}} onClick={()=>toast("A printable timetable would be generated by the full application.")}>Prepare circulation copy</button></Panel>}
+
+        {page === "imports" && <Panel title="Bulk data import"><p style={{fontSize:".84rem",color:"var(--paper-dim)",marginBottom:"1rem"}}>Load representative datasets to explore how bulk setup works. File parsing and validation are represented with sample data in this offline demo.</p><div style={{display:"flex",gap:".6rem",flexWrap:"wrap",marginBottom:"1rem"}}>{["courses","sections","qualifications"].map(k=><button key={k} className={"btn-ghost btn-sm "+(activeImport===k?"active":"")} onClick={()=>setActiveImport(k)}>{k[0].toUpperCase()+k.slice(1)}</button>)}</div><div style={{border:"1px dashed var(--line)",borderRadius:"5px",padding:"1.5rem",textAlign:"center"}}><div style={{fontSize:"1.5rem",marginBottom:".5rem"}}>⇧</div><strong style={{fontSize:".9rem"}}>Import {activeImport}</strong><p style={{fontSize:".78rem",color:"var(--paper-dim)",margin:".5rem 0 1rem"}}>Demo mode uses a bundled sample dataset instead of uploading a file.</p><button className="btn-primary btn-sm" onClick={importSample}>Load sample dataset →</button></div></Panel>}
+
+        {page === "optimizer" && role === "hod" && <><Panel title="Workload optimizer · Proposal LB-024"><p style={{fontSize:".84rem",color:"var(--paper-dim)"}}>A minimum-disruption sample proposal that respects faculty capacity and qualification constraints.</p><div className="stat-grid" style={{marginTop:"1rem"}}><div className="stat-card"><span className="lbl">Changes proposed</span><span className="val">2</span></div><div className="stat-card"><span className="lbl">Hours reassigned</span><span className="val">2h</span></div><div className="stat-card"><span className="lbl">Faculty affected</span><span className="val">2</span></div><div className="stat-card"><span className="lbl">New overloads</span><span className="val" style={{color:"var(--teal)"}}>0</span></div></div><table><thead><tr><th>Faculty</th><th>Current</th><th>Proposed</th><th>Impact</th></tr></thead><tbody><tr><td>Dr. Ananya Rao</td><td>18h</td><td>16h</td><td>Back within limit</td></tr><tr><td>Dr. Meera Das</td><td>12h</td><td>14h</td><td>Uses available capacity</td></tr></tbody></table>{!previewed&&!approved&&<button className="btn-primary btn-sm" style={{marginTop:"1rem"}} onClick={()=>{setPreviewed(true);toast("Comparison preview generated locally.");}}>Run sample optimization →</button>}{previewed&&!approved&&<div style={{display:"flex",gap:".6rem",marginTop:"1rem",flexWrap:"wrap"}}><button className="btn-primary btn-sm" onClick={()=>{setApproved(true);toast("Sample plan approved. Workload figures updated.");}}>Approve plan</button><button className="btn-ghost btn-sm" onClick={()=>setPreviewed(false)}>Discard proposal</button></div>}{approved&&<p style={{color:"var(--teal)",fontSize:".85rem",marginTop:"1rem"}}>✓ Approved locally. Dashboard workload values now reflect the sample balanced plan.</p>}</Panel><Panel title="Plan comparison"><p style={{fontSize:".84rem",color:"var(--paper-dim)"}}>Baseline vs proposed allocation. The full optimizer also reports qualification conflicts, schedule conflicts and objective score.</p><table><thead><tr><th>Metric</th><th>Current plan</th><th>Proposed plan</th></tr></thead><tbody><tr><td>Faculty over limit</td><td>1</td><td>0</td></tr><tr><td>Assignments changed</td><td>—</td><td>2</td></tr><tr><td>New conflicts</td><td>0</td><td>0</td></tr></tbody></table></Panel></>}
+
+        {page === "requests" && role === "hod" && <><Panel title={"Pending requests ("+pending+")"}>{requests.filter(r=>r.status==="Pending").length===0?<p style={{fontSize:".84rem",color:"var(--paper-dim)"}}>Nothing pending review.</p>:requests.filter(r=>r.status==="Pending").map(r=><div key={r.id} style={{borderBottom:"1px solid var(--line)",padding:"1rem 0"}}><div style={{display:"flex",justifyContent:"space-between",gap:"1rem",flexWrap:"wrap"}}><strong>{r.name} · {r.type}</strong><span className="pill hold">{r.status}</span></div><p style={{fontSize:".78rem",color:"var(--paper-dim)",margin:".4rem 0"}}>{r.date} · {r.detail}</p><div style={{display:"flex",gap:".5rem"}}><button className="btn-primary btn-sm" onClick={()=>setRequests(items=>items.map(x=>x.id===r.id?{...x,status:"Approved"}:x))}>Approve</button><button className="btn-ghost btn-sm" onClick={()=>setRequests(items=>items.map(x=>x.id===r.id?{...x,status:"Rejected"}:x))}>Reject</button></div></div>)}</Panel><Panel title="Request history"><table><thead><tr><th>Faculty</th><th>Type</th><th>Date</th><th>Status</th></tr></thead><tbody>{requests.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.type}</td><td>{r.date}</td><td><span className={"pill "+(r.status==="Pending"?"hold":r.status==="Approved"?"teal":"flag")}>{r.status}</span></td></tr>)}</tbody></table></Panel></>}
+        {page === "requests" && role === "faculty" && <><Panel title="Submit a request"><form onSubmit={submitRequest} style={{maxWidth:"620px"}}><Field label="Request type"><select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option>Leave</option><option>Duty swap</option><option>Workload review</option><option>Schedule conflict</option></select></Field><Field label="Date"><input required type="date" value={requestForm.date} onChange={e=>setRequestForm({...requestForm,date:e.target.value})}/></Field><Field label="Details"><textarea required rows={3} value={requestForm.detail} onChange={e=>setRequestForm({...requestForm,detail:e.target.value})} placeholder="Explain your request…"/></Field><button className="btn-primary btn-sm" type="submit">Submit request →</button></form></Panel><Panel title="My recent requests"><table><thead><tr><th>Type</th><th>Date</th><th>Details</th><th>Status</th></tr></thead><tbody>{requests.filter(r=>r.name==="Dr. Ananya Rao").map(r=><tr key={r.id}><td>{r.type}</td><td>{r.date}</td><td>{r.detail}</td><td>{r.status}</td></tr>)}</tbody></table></Panel></>}
+        {page === "requests" && role === "coordinator" && <Panel title="Section notices"><p style={{fontSize:".84rem",color:"var(--paper-dim)"}}>Two notices are available for III CSE-AI A.</p><div style={{padding:"1rem 0",borderBottom:"1px solid var(--line)"}}><strong>Revised timetable published</strong><p style={{fontSize:".78rem",color:"var(--paper-dim)",marginTop:".3rem"}}>Plan version 4 · 14 December 2026</p></div><div style={{padding:"1rem 0"}}><strong>Project review schedule</strong><p style={{fontSize:".78rem",color:"var(--paper-dim)",marginTop:".3rem"}}>Friday · AI Lab 1</p></div></Panel>}
+
+        {page === "copilot" && <Panel title="AI Copilot · Teaching preparation"><p style={{fontSize:".84rem",color:"var(--paper-dim)",marginBottom:"1rem"}}>Explore the teaching-assistant interface. In this free demo, output is a local illustrative template, not a live AI response.</p><Field label="What would you like to prepare?"><select value={copilotType} onChange={e=>setCopilotType(e.target.value)}><option>Lesson plan</option><option>Quiz questions</option><option>Assignment brief</option><option>Presentation outline</option></select></Field><Field label="Topic"><input value={copilotTopic} onChange={e=>setCopilotTopic(e.target.value)}/></Field><button className="btn-primary btn-sm" onClick={()=>setCopilotOutput(copilotType+" · "+copilotTopic+"\n\n1. Learning objectives\n- Explain the core concepts and terminology.\n- Apply the topic to a worked example.\n- Evaluate a solution and discuss its complexity.\n\n2. Suggested structure\n- Introduction and prerequisites (10 min)\n- Guided explanation with examples (20 min)\n- Student activity and discussion (15 min)\n- Recap and formative assessment (5 min)\n\n3. Assessment\nAsk students to solve one representative problem and justify their approach.\n\nDemo template only — no AI service was called.")}>Generate sample →</button>{copilotOutput&&<pre style={{whiteSpace:"pre-wrap",fontFamily:"var(--font-body)",fontSize:".85rem",lineHeight:1.7,padding:"1rem",background:"var(--ink-2)",border:"1px solid var(--line)",borderRadius:"4px",marginTop:"1rem"}}>{copilotOutput}</pre>}</Panel>}
+
+        {page === "settings" && <><Panel title="Profile"><Field label="Display name"><input defaultValue={role==="hod"?"Demo HOD":role==="faculty"?"Dr. Ananya Rao":"Dr. Meera Das"}/></Field><Field label="Role"><input disabled value={roleName}/></Field><button className="btn-ghost btn-sm" onClick={()=>toast("Profile settings are illustrative in demo mode.")}>Save profile</button></Panel><Panel title="Department"><Field label="Department"><input disabled value="Computer Science & Engineering — AI"/></Field><Field label="Academic year"><input disabled value="2026–27"/></Field><p style={{fontSize:".75rem",color:"var(--paper-dim)"}}>In the live app, department access and account preferences are managed securely by the signed-in HOD.</p></Panel></>}
+        <p style={{fontSize:".68rem",color:"var(--paper-dim)",marginTop:"2rem",borderTop:"1px solid var(--line)",paddingTop:"1rem"}}>DEMO MODE · All changes are held in client-side state and disappear when you refresh. No authentication, Supabase access, uploads or external AI calls are used.</p>
+      </main>
+    </div>
+    {notice&&<div role="status" style={{position:"fixed",right:"1.2rem",bottom:"1.2rem",zIndex:60,background:"var(--paper)",color:"var(--ink)",padding:"1rem 1.2rem",borderRadius:"5px",boxShadow:"0 10px 30px #0005",fontSize:".82rem"}}>{notice}</div>}
+  </>;
 }
