@@ -211,7 +211,7 @@ export async function generateStandardTimeSlots(formData: FormData) {
       const endMinutesTotal = startMinutesTotal + periodMinutes;
       const fmt = (mins: number) =>
         `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}:00`;
-      rows.push({ day_of_week: day, start_time: fmt(startMinutesTotal), end_time: fmt(endMinutesTotal), slot_type: "regular" });
+      rows.push({ department_id: auth.departmentId, day_of_week: day, start_time: fmt(startMinutesTotal), end_time: fmt(endMinutesTotal), slot_type: "regular" });
     }
   }
 
@@ -338,7 +338,7 @@ export async function getDepartmentSetupSummary(departmentId: string): Promise<D
     await Promise.all([
       supabase.from("sections").select("id, name, branch, semester").eq("department_id", departmentId),
       supabase.from("courses").select("id, code, name, type, required_hours, qualification_notes").eq("department_id", departmentId),
-      supabase.from("time_slots").select("id", { count: "exact" }),
+      supabase.from("time_slots").select("id", { count: "exact" }).eq("department_id", departmentId),
       supabase.from("faculty_courses").select("id, faculty_id, course_id, section_id"),
       supabase
         .from("profiles")
