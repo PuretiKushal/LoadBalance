@@ -26,7 +26,7 @@ export async function registerHod(formData: FormData) {
     password: formData.get("password"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.errors[0].message };
+    return { error: parsed.error.issues[0].message };
   }
   const { fullName, departmentName, email, password } = parsed.data;
 
@@ -155,7 +155,7 @@ export async function registerFaculty(formData: FormData) {
     password: formData.get("password"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.errors[0].message };
+    return { error: parsed.error.issues[0].message };
   }
   const { fullName, accessCode, designation, email, password } = parsed.data;
 
