@@ -36,17 +36,30 @@ export function Sidebar({
   return (
     <aside className="sidebar">
       <div>
-        {items.map((item) => (
-          <a
-            key={item.href}
-            href={item.href}
-            className={`side-link ${pathname.startsWith(item.href) ? "active" : ""}`}
-          >
-            <span className="ic">{item.icon}</span>
-            {item.label}
-            {!!item.badge && <span className="side-badge">{item.badge}</span>}
-          </a>
-        ))}
+        {items.map((item) =>
+          onNavigate ? (
+            <button
+              key={item.href}
+              type="button"
+              onClick={() => onNavigate(item.href)}
+              className={`side-link ${activeHref === item.href ? "active" : ""}`}
+            >
+              <span className="ic">{item.icon}</span>
+              {item.label}
+              {!!item.badge && <span className="side-badge">{item.badge}</span>}
+            </button>
+          ) : (
+            <a
+              key={item.href}
+              href={item.href}
+              className={`side-link ${pathname.startsWith(item.href) ? "active" : ""}`}
+            >
+              <span className="ic">{item.icon}</span>
+              {item.label}
+              {!!item.badge && <span className="side-badge">{item.badge}</span>}
+            </a>
+          )
+        )}
       </div>
       <div className="sidebar-bottom">
         <div className="sidebar-user">
