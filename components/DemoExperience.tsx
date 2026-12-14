@@ -82,7 +82,7 @@ export function DemoExperience() {
   const [approved, setApproved] = useState(false);
   const [previewed, setPreviewed] = useState(false);
   const [notice, setNotice] = useState("");
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noticeTimer = useRef<number | null>(null);
   const [courseForm, setCourseForm] = useState({ code: "", name: "", type: "Theory", hours: "1", sessions: "3" });
   const [sectionForm, setSectionForm] = useState({ name: "", branch: "CSE-AI", semester: "5", students: "60" });
   const [requestForm, setRequestForm] = useState({ type: "Leave", date: "", detail: "" });
