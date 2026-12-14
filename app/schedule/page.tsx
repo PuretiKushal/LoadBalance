@@ -5,6 +5,7 @@ import { getLatestSimulation } from "@/lib/scheduling/actions";
 import { SectionForm, CourseForm, TimeSlotForm, QualifyForm, CoordinatorForm } from "./SetupForms";
 import { SimulationPanel } from "./SimulationPanel";
 import { BulkCourseImport } from "./BulkCourseImport";
+import { BulkTimetableImport } from "./BulkTimetableImport";
 import { BulkQualifyGrid } from "./BulkQualifyGrid";
 
 export default async function SchedulePage() {
@@ -78,6 +79,8 @@ export default async function SchedulePage() {
           </table>
         )}
       </div>
+
+      <BulkTimetableImport />
 
       <div id="time-slots" className="card panel" style={{ marginBottom: "1.5rem" }}>
         <h3>3. Weekly Time-Slot Grid</h3>
