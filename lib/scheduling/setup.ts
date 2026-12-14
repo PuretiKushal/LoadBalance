@@ -40,7 +40,7 @@ export async function createSection(formData: FormData) {
   });
   if (!parsed.success) return { error: parsed.error.errors[0].message };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.from("sections").insert({
     department_id: auth.departmentId,
     name: parsed.data.name,
@@ -76,7 +76,7 @@ export async function createCourse(formData: FormData) {
   });
   if (!parsed.success) return { error: parsed.error.errors[0].message };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // required_hours stores hours PER SESSION (matches solver's hours_per_session);
   // sessions_per_week is derived at simulation time by dividing total weekly
   // hours by this — storing both directly here avoids that ambiguity.
@@ -162,7 +162,7 @@ export async function bulkCreateCourses(rows: unknown) {
   if (!parsed.success) return { error: parsed.error.errors[0].message };
   if (parsed.data.courses.length === 0) return { error: "No courses to add" };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.from("courses").insert(
     parsed.data.courses.map((c) => ({
       department_id: auth.departmentId,
@@ -215,7 +215,7 @@ export async function generateStandardTimeSlots(formData: FormData) {
     }
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.from("time_slots").insert(rows);
   if (error) return { error: error.message };
 
@@ -240,7 +240,7 @@ export async function qualifyFacultyForCourse(formData: FormData) {
   });
   if (!parsed.success) return { error: "Select a faculty member, course, and section" };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.from("faculty_courses").insert({
     faculty_id: parsed.data.facultyId,
     course_id: parsed.data.courseId,
@@ -274,7 +274,7 @@ export async function bulkQualifyFaculty(input: unknown) {
   const parsed = bulkQualifySchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.errors[0].message };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.from("faculty_courses").upsert(
     parsed.data.pairs.map((p) => ({
       faculty_id: p.facultyId,
@@ -346,7 +346,7 @@ export interface DepartmentSetupSummary {
 }
 
 export async function getDepartmentSetupSummary(departmentId: string): Promise<DepartmentSetupSummary> {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const [{ data: sections }, { data: courses }, { data: timeSlots }, { data: qualifications }, { data: faculty }] =
     await Promise.all([

@@ -22,7 +22,7 @@ export async function getCoordinatorSectionView(): Promise<
   const auth = await requireCoordinator();
   if (!auth.ok) return { ok: false, error: auth.error };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: section }, timetable] = await Promise.all([
     supabase.from("sections").select("name").eq("id", auth.sectionId).single(),
     getSectionTimetable(supabase, auth.sectionId, auth.departmentId),
@@ -42,7 +42,7 @@ export async function generateCirculationPdf(): Promise<
   const auth = await requireCoordinator();
   if (!auth.ok) return { ok: false, error: auth.error };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: section }, timetable, planVersion] = await Promise.all([
     supabase.from("sections").select("name").eq("id", auth.sectionId).single(),
     getSectionTimetable(supabase, auth.sectionId, auth.departmentId),

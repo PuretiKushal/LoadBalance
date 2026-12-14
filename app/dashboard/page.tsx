@@ -6,7 +6,7 @@ import { AppShell } from "@/components/AppShell";
 
 export default async function DashboardPage() {
   const profile = await requireRole(["hod", "admin"]);
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const summary = profile.department_id
     ? await getDepartmentWorkloadSummary(supabase, profile.department_id)

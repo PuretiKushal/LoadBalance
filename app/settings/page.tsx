@@ -5,7 +5,7 @@ import { NameForm, DesignationForm } from "./SettingsForm";
 
 export default async function SettingsPage() {
   const profile = await requireRole(["hod", "admin", "faculty"]);
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: department } = profile.department_id
     ? await supabase.from("departments").select("name, access_code").eq("id", profile.department_id).single()

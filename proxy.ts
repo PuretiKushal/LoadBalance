@@ -5,7 +5,7 @@ const HOD_ONLY_PREFIXES = ["/dashboard", "/schedule", "/leave", "/optimize", "/r
 const FACULTY_ONLY_PREFIXES = ["/my-schedule", "/my-leave", "/copilot", "/coordinator"];
 const SHARED_AUTHENTICATED_PREFIXES = ["/settings"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { response, user } = await updateSession(request);
   const path = request.nextUrl.pathname;
 
