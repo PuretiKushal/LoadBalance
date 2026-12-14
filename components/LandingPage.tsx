@@ -1,6 +1,7 @@
 import { BackgroundEffects, ThemeToggle } from "@/components/BackgroundEffects";
 import { LandingChart } from "@/components/LandingChart";
 import { DemoStartButton } from "@/components/DemoStartButton";
+import { DemoStartButton } from "@/components/DemoStartButton";
 
 export function LandingPage() {
   return (
@@ -38,12 +39,8 @@ export function LandingPage() {
             guess.
           </p>
           <div className="cta-row">
-            <a className="btn-primary" href="/register">
-              See it balance →
-            </a>
-            <a className="btn-ghost" href="#how">
-              How it works
-            </a>
+            <DemoStartButton />
+            <a className="btn-ghost" href="/register">Create a department</a>
           </div>
           <p className="hint">move your cursor over the chart — drag the line to set a workload cap</p>
         </div>
@@ -149,9 +146,8 @@ export function LandingPage() {
           <em>next balanced week</em> starts here.
         </h2>
         <div className="cta-row" style={{ justifyContent: "center", marginTop: "2rem" }}>
-          <a className="btn-primary" href="/register">
-            Try LoadBalance →
-          </a>
+          <DemoStartButton />
+          <a className="btn-ghost" href="/register">Create your department</a>
         </div>
       </section>
     </>
