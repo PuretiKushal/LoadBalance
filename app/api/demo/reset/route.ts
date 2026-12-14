@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { seedDemoWorkspace } from "@/lib/demo/seed";
+import { isAuthorizedDemoMember } from "@/lib/demo/policy";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function POST() {
   if (!profile?.department_id) return NextResponse.json({ error: "This account has no demo workspace." }, { status: 403 });
 
   const { data: department } = await admin.from("departments").select("id, is_demo").eq("id", profile.department_id).maybeSingle();
-  if (!department?.is_demo) return NextResponse.json({ error: "Reset is available only inside a demo workspace." }, { status: 403 });
+  if (!isAuthorizedDemoMember(auth.user, profile, department)) return NextResponse.json({ error: "Reset is available only inside your own demo workspace." }, { status: 403 });
 
   const { error: resetError } = await admin.rpc("reset_demo_department", {
     p_department_id: department.id,
