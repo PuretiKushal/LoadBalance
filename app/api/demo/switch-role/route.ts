@@ -39,6 +39,7 @@ export async function POST(request: Request) {
   if (parsed.data.role === "hod") {
     const { error } = await admin.from("departments").update({ hod_id: auth.user.id }).eq("id", department.id);
     if (error) return NextResponse.json({ error: "Role switched, but the HOD assignment couldn't be refreshed." }, { status: 500 });
+    await admin.from("sections").update({ coordinator_id: null }).eq("coordinator_id", auth.user.id).eq("department_id", department.id);
   } else if (parsed.data.role === "coordinator") {
     await admin.from("sections").update({ coordinator_id: auth.user.id }).eq("id", coordinatorSectionId);
   } else {
