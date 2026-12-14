@@ -467,7 +467,7 @@ export async function importTimetableRows(input: unknown, dryRun = false) {
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid timetable rows" };
 
   const supabase = await createClient();
-  const [{ data: sections }, { data: courses }, { data: faculty }, { data: slots }, { data: rooms }, { data: latest }] =
+  const [{ data: sections }, { data: courses }, { data: faculty }, { data: slots }, { data: rooms }, { data: latest }, { data: published }] =
     await Promise.all([
       supabase.from("sections").select("id, name").eq("department_id", auth.departmentId),
       supabase.from("courses").select("id, code, name, required_hours").eq("department_id", auth.departmentId),
@@ -475,6 +475,7 @@ export async function importTimetableRows(input: unknown, dryRun = false) {
       supabase.from("time_slots").select("id, day_of_week, start_time, end_time, slot_type").eq("department_id", auth.departmentId),
       supabase.from("rooms").select("id, name").eq("department_id", auth.departmentId),
       supabase.from("plan_versions").select("version_number").eq("department_id", auth.departmentId).order("version_number", { ascending: false }).limit(1).maybeSingle(),
+      supabase.from("plan_versions").select("id, version_number").eq("department_id", auth.departmentId).eq("status", "published").order("version_number", { ascending: false }).limit(1).maybeSingle(),
     ]);
 
   const indexBy = <T extends { id: string }>(items: T[], key: (item: T) => string) => {
@@ -555,14 +556,27 @@ export async function importTimetableRows(input: unknown, dryRun = false) {
 
   if (dryRun) return { success: true as const, count: resolved.length, versionNumber: null };
 
-  const versionNumber = (latest?.version_number ?? 0) + 1;
+  let baseVersionId = published?.id ?? null;
+  let nextVersionNumber = (latest?.version_number ?? 0) + 1;
+  if (!baseVersionId) {
+    const { data: baseVersion, error: baseError } = await supabase.from("plan_versions").insert({
+      department_id: auth.departmentId,
+      version_number: nextVersionNumber,
+      status: "draft",
+      based_on_version_id: null,
+    }).select("id").single();
+    if (baseError || !baseVersion) return { error: baseError?.message ?? "Could not create a baseline timetable version" };
+    baseVersionId = baseVersion.id;
+    nextVersionNumber++;
+  }
+
   const { data: version, error: versionError } = await supabase.from("plan_versions").insert({
     department_id: auth.departmentId,
-    version_number: versionNumber,
-    status: "draft",
-    based_on_version_id: null,
+    version_number: nextVersionNumber,
+    status: "proposed",
+    based_on_version_id: baseVersionId,
   }).select("id").single();
-  if (versionError || !version) return { error: versionError?.message ?? "Could not create a draft timetable version" };
+  if (versionError || !version) return { error: versionError?.message ?? "Could not create a proposed timetable version" };
 
   const { error: entryError } = await supabase.from("timetable_entries").insert(resolved.map((row) => ({
     plan_version_id: version.id,
@@ -601,7 +615,19 @@ export async function importTimetableRows(input: unknown, dryRun = false) {
     return { error: `Could not save workload totals: ${workloadError.message}` };
   }
 
+  const { error: simulationError } = await supabase.from("simulations").insert({
+    base_version_id: baseVersionId,
+    proposed_version_id: version.id,
+    status: "valid",
+    conflicts: [],
+    extra_hours_summary: null,
+  });
+  if (simulationError) {
+    await supabase.from("plan_versions").delete().eq("id", version.id);
+    return { error: "Could not create the review record: " + simulationError.message };
+  }
+
   revalidatePath("/schedule");
   revalidatePath("/dashboard");
-  return { success: true as const, count: resolved.length, versionNumber };
+  return { success: true as const, count: resolved.length, versionNumber: nextVersionNumber };
 }
