@@ -38,7 +38,7 @@ export async function createSection(formData: FormData) {
     semester: formData.get("semester"),
     academicYear: formData.get("academicYear"),
   });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
   const { error } = await supabase.from("sections").insert({
@@ -74,7 +74,7 @@ export async function createCourse(formData: FormData) {
     requiredHours: formData.get("requiredHours"),
     sessionsPerWeek: formData.get("sessionsPerWeek"),
   });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
   // required_hours stores hours PER SESSION (matches solver's hours_per_session);
@@ -126,7 +126,7 @@ export async function parseCoursesAsCsv(rawText: string) {
   });
 
   const parsed = bulkCourseSchema.safeParse({ courses });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   return { success: true as const, courses: parsed.data.courses };
 }
 
@@ -159,7 +159,7 @@ export async function bulkCreateCourses(rows: unknown) {
   if (!auth.ok) return { error: auth.error };
 
   const parsed = bulkCourseSchema.safeParse({ courses: rows });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (parsed.data.courses.length === 0) return { error: "No courses to add" };
 
   const supabase = await createClient();
@@ -201,7 +201,7 @@ export async function generateStandardTimeSlots(formData: FormData) {
     periodMinutes: formData.get("periodMinutes"),
     startHour: formData.get("startHour"),
   });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { days, periodsPerDay, periodMinutes, startHour } = parsed.data;
 
   const rows: { department_id: string; day_of_week: number; start_time: string; end_time: string; slot_type: "regular" }[] = [];
@@ -272,7 +272,7 @@ export async function bulkQualifyFaculty(input: unknown) {
   if (!auth.ok) return { error: auth.error };
 
   const parsed = bulkQualifySchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
   const { error } = await supabase.from("faculty_courses").upsert(
