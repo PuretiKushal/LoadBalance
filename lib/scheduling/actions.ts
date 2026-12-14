@@ -31,7 +31,7 @@ function parseSessionsPerWeek(notes: string | null): number {
  * approved and becomes the new latest version.
  */
 async function getOrCreateBaseVersion(departmentId: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   // A rejected proposal must never become the base for the next run.
   // Prefer the currently published plan; before the first publication, reuse
   // the latest draft. Proposed/rejected versions are never used as a base.
@@ -75,7 +75,7 @@ async function getOrCreateBaseVersion(departmentId: string) {
 }
 
 async function gatherOptimizerInputs(departmentId: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: courses }, { data: timeSlots }, { data: qualifications }, { data: facultyProfiles }, { data: limits }] =
     await Promise.all([
       supabase.from("courses").select("*").eq("department_id", departmentId),
@@ -129,7 +129,7 @@ export async function runSimulation() {
   if ("error" in inputs) return { error: inputs.error };
   const { courseById, timeSlots, requirementMap, faculty_limits } = inputs;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const baseVersion = await getOrCreateBaseVersion(departmentId);
   const { data: existingEntries } = await supabase
     .from("timetable_entries")
@@ -228,7 +228,7 @@ export async function runLeaveOptimization(requestId: string) {
   if (!auth.ok) return { error: auth.error };
   const { profile, departmentId } = auth;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: request } = await supabase.from("requests").select("requester_id, type").eq("id", requestId).single();
   if (!request || request.type !== "leave") return { error: "This isn't a leave request" };
 
@@ -335,7 +335,7 @@ export async function approveSimulation(simulationId: string) {
   if (!auth.ok) return { error: auth.error };
   const { profile } = auth;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: simulation, error: fetchError } = await supabase
     .from("simulations")
     .select("*")
@@ -395,7 +395,7 @@ export async function rejectSimulation(simulationId: string) {
   if (!auth.ok) return { error: auth.error };
   const { profile } = auth;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: simulation, error: fetchError } = await supabase
     .from("simulations")
     .select("proposed_version_id, request_id")
@@ -439,7 +439,7 @@ export interface SimulationSummary {
 }
 
 export async function getLatestSimulation(departmentId: string): Promise<SimulationSummary | null> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: baseVersions } = await supabase.from("plan_versions").select("id").eq("department_id", departmentId);
   const versionIds = (baseVersions ?? []).map((v) => v.id);
   if (versionIds.length === 0) return null;
