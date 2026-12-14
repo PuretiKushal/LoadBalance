@@ -1,6 +1,8 @@
 import { BackgroundEffects, ThemeToggle } from "@/components/BackgroundEffects";
 import { Sidebar, type NavItem } from "@/components/Sidebar";
 import { NotificationBell } from "@/components/NotificationBell";
+import { DemoToolbar } from "@/components/DemoToolbar";
+import { createClient } from "@/lib/supabase/server";
 
 const HOD_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "▦" },
@@ -16,7 +18,7 @@ const FACULTY_NAV: NavItem[] = [
   { href: "/settings", label: "Settings", icon: "⚙" },
 ];
 
-export function AppShell({
+export async function AppShell({
   role,
   fullName,
   children,
@@ -32,6 +34,17 @@ export function AppShell({
    * their normal teaching-facing view. */
   isCoordinator?: boolean;
 }) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  let demoRole: "hod" | "faculty" | "coordinator" | null = null;
+  if (user) {
+    const { data: profile } = await supabase.from("profiles").select("department_id, role, is_coordinator").eq("id", user.id).maybeSingle();
+    if (profile?.department_id) {
+      const { data: department } = await supabase.from("departments").select("is_demo").eq("id", profile.department_id).maybeSingle();
+      if (department?.is_demo) demoRole = profile.role === "hod" || profile.role === "admin" ? "hod" : profile.is_coordinator ? "coordinator" : "faculty";
+    }
+  }
+
   const baseNav = role === "faculty" ? FACULTY_NAV : HOD_NAV;
   const nav =
     role === "faculty" && isCoordinator
