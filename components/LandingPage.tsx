@@ -1,5 +1,6 @@
 import { BackgroundEffects, ThemeToggle } from "@/components/BackgroundEffects";
 import { LandingChart } from "@/components/LandingChart";
+import { DemoStartButton } from "@/components/DemoStartButton";
 
 export function LandingPage() {
   return (
