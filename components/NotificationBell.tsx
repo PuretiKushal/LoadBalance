@@ -34,7 +34,7 @@ export async function NotificationBell() {
         fontSize: "1.15rem",
       }}
     >
-      ♧
+      🔔
       {unread > 0 && (
         <span
           style={{
