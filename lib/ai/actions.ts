@@ -15,7 +15,7 @@ export async function runHodAnalysisForLeaveRequest(requestId: string) {
   }
   if (!profile.department_id) return { error: "Your account isn't linked to a department yet" };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: request } = await supabase.from("requests").select("requester_id").eq("id", requestId).single();
   if (!request) return { error: "Request not found" };
 
