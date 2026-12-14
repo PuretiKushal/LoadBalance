@@ -204,7 +204,7 @@ export async function generateStandardTimeSlots(formData: FormData) {
   if (!parsed.success) return { error: parsed.error.errors[0].message };
   const { days, periodsPerDay, periodMinutes, startHour } = parsed.data;
 
-  const rows: { day_of_week: number; start_time: string; end_time: string; slot_type: "regular" }[] = [];
+  const rows: { department_id: string; day_of_week: number; start_time: string; end_time: string; slot_type: "regular" }[] = [];
   for (let day = 1; day <= days; day++) {
     for (let period = 0; period < periodsPerDay; period++) {
       const startMinutesTotal = startHour * 60 + period * periodMinutes;
