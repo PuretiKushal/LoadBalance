@@ -17,7 +17,7 @@ type CopilotResult<T> = { ok: true; data: T } | { ok: false; error: string };
 async function generateStructured<T>(
   systemPrompt: string,
   userPrompt: string,
-  schema: z.ZodType<T, z.ZodTypeDef, any>
+  schema: z.ZodType<T, any>
 ): Promise<CopilotResult<T>> {
   try {
     const raw = await chatCompletion(
