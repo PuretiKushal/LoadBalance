@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:demo": "node --test tests/demo-policy.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",
