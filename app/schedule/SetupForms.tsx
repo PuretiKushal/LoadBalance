@@ -12,10 +12,10 @@ import {
   type DepartmentSetupSummary,
 } from "@/lib/scheduling/setup";
 
-function SubmitButton({ label }: { label: string }) {
+function SubmitButton({ label, disabled = false }: { label: string; disabled?: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className="btn-ghost btn-sm">
+    <button type="submit" disabled={pending || disabled} className="btn-ghost btn-sm">
       {pending ? "Saving…" : label}
     </button>
   );
@@ -118,10 +118,12 @@ export function TimeSlotForm({ existingCount }: { existingCount: number }) {
         <label>Start hour (24h)</label>
         <input name="startHour" type="number" required defaultValue={9} min={0} max={23} />
       </div>
-      <SubmitButton label={existingCount > 0 ? "Regenerate grid" : "Generate grid"} />
+      <SubmitButton label="Generate grid" disabled={existingCount > 0} />
       <div style={{ gridColumn: "1 / -1" }}>
         {existingCount > 0 && (
-          <p style={{ fontSize: ".78rem", color: "var(--paper-dim)" }}>{existingCount} slots already exist.</p>
+          <p style={{ fontSize: ".78rem", color: "var(--paper-dim)" }}>
+            {existingCount} slots already exist. Grid replacement isn't available yet; generating again could create duplicate periods.
+          </p>
         )}
         <ErrorText error={state.error} />
       </div>
