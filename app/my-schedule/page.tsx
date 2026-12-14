@@ -8,7 +8,7 @@ const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default async function MySchedulePage() {
   const profile = await requireRole(["faculty"]);
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const [timetable, workload] = profile.department_id
     ? await Promise.all([
