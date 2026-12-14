@@ -32,19 +32,42 @@ function parseSessionsPerWeek(notes: string | null): number {
  */
 async function getOrCreateBaseVersion(departmentId: string) {
   const supabase = createClient();
-  const { data: latest } = await supabase
+  // A rejected proposal must never become the base for the next run.
+  // Prefer the currently published plan; before the first publication, reuse
+  // the latest draft. Proposed/rejected versions are never used as a base.
+  const { data: published } = await supabase
     .from("plan_versions")
     .select("*")
+    .eq("department_id", departmentId)
+    .eq("status", "published")
+    .order("version_number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (published) return published;
+
+  const { data: draft } = await supabase
+    .from("plan_versions")
+    .select("*")
+    .eq("department_id", departmentId)
+    .eq("status", "draft")
+    .order("version_number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (draft) return draft;
+
+  const { data: latest } = await supabase
+    .from("plan_versions")
+    .select("version_number")
     .eq("department_id", departmentId)
     .order("version_number", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  if (latest) return latest;
-
   const { data: created, error } = await supabase
     .from("plan_versions")
-    .insert({ department_id: departmentId, version_number: 1, status: "draft" })
+    .insert({ department_id: departmentId, version_number: (latest?.version_number ?? 0) + 1, status: "draft" })
     .select()
     .single();
   if (error || !created) throw error ?? new Error("Could not create base plan version");
@@ -56,7 +79,7 @@ async function gatherOptimizerInputs(departmentId: string) {
   const [{ data: courses }, { data: timeSlots }, { data: qualifications }, { data: facultyProfiles }, { data: limits }] =
     await Promise.all([
       supabase.from("courses").select("*").eq("department_id", departmentId),
-      supabase.from("time_slots").select("*"),
+      supabase.from("time_slots").select("*").eq("department_id", departmentId),
       supabase.from("faculty_courses").select("*").eq("is_qualified", true).not("section_id", "is", null),
       supabase.from("profiles").select("id, designation").eq("department_id", departmentId).eq("role", "faculty"),
       supabase.from("workload_limits").select("*"),
