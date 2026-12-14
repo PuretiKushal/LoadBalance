@@ -92,7 +92,7 @@ export function NotificationList({ notifications }: { notifications: Notificatio
           </p>
         </div>
         {unreadCount > 0 && (
-          <button className="btn-secondary" type="button" onClick={markAllRead} disabled={pending}>
+          <button className="btn-ghost btn-sm" type="button" onClick={markAllRead} disabled={pending}>
             {pendingId === "all" ? "Marking…" : "Mark all as read"}
           </button>
         )}
