@@ -236,5 +236,5 @@ export function DemoExperience() {
         <p style={{fontSize:".68rem",color:"var(--paper-dim)",marginTop:"2rem",borderTop:"1px solid var(--line)",paddingTop:"1rem"}}>DEMO MODE · All changes are held in client-side state and disappear when you refresh. No authentication, Supabase access, uploads or external AI calls are used.</p>
     {notice&&<div role="status" style={{position:"fixed",right:"1.2rem",bottom:"1.2rem",zIndex:60,background:"var(--paper)",color:"var(--ink)",padding:"1rem 1.2rem",borderRadius:"5px",boxShadow:"0 10px 30px #0005",fontSize:".82rem"}}>{notice}</div>}
     </AppShellFrame>
-  );;
+  );
 }
