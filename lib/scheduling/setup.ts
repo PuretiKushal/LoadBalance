@@ -501,6 +501,7 @@ export async function importTimetableRows(input: unknown, dryRun = false) {
   const resolved: { section_id: string; course_id: string; faculty_id: string; time_slot_id: string; room_id: string | null; weekly_hours: number }[] = [];
   const sectionSlotKeys = new Set<string>();
   const facultySlotKeys = new Set<string>();
+  const roomSlotKeys = new Set<string>();
 
   const resolveOne = <T,>(index: Map<string, T[]>, value: string, label: string, line: number): T | null => {
     const matches = index.get(normalizeImportValue(value)) ?? [];
@@ -539,8 +540,11 @@ export async function importTimetableRows(input: unknown, dryRun = false) {
     const facultySlot = `${member.id}|${slot.id}`;
     if (sectionSlotKeys.has(sectionSlot)) issues.push(`Row ${line}: Section "${section.name}" has more than one class in this time slot`);
     if (facultySlotKeys.has(facultySlot)) issues.push(`Row ${line}: Faculty "${member.full_name}" is assigned to overlapping classes`);
+    const roomSlot = roomId ? roomId + "|" + slot.id : null;
+    if (roomSlot && roomSlotKeys.has(roomSlot)) issues.push("Row " + line + ": Room \"" + row.room + "\" is assigned to more than one class in this time slot");
     sectionSlotKeys.add(sectionSlot);
     facultySlotKeys.add(facultySlot);
+    if (roomSlot) roomSlotKeys.add(roomSlot);
     resolved.push({
       section_id: section.id,
       course_id: course.id,
