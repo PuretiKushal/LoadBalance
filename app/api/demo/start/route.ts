@@ -34,6 +34,7 @@ export async function POST(request: Request) {
     password,
     email_confirm: true,
     user_metadata: { demo_account: true, full_name: "Demo HOD" },
+    app_metadata: { demo_mode: true },
   });
   if (createError || !created.user) {
     return NextResponse.json({ error: "Couldn't start the demo. Please try again." }, { status: 503 });
