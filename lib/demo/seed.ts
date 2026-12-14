@@ -211,18 +211,23 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
     "Create demo proposal"
   );
 
-  const proposedEntries = baseEntries.map((entry: Record<string, string>, index: number) => ({
-    ...entry,
-    plan_version_id: proposedVersion.id,
-    faculty_id: index === 0 ? facultyIds[3] : entry.faculty_id,
-  }));
+  let movedFromOverloadedFaculty = false;
+  const proposedEntries = baseEntries.map((entry: Record<string, string>) => {
+    const shouldReassign = !movedFromOverloadedFaculty && entry.faculty_id === facultyIds[1];
+    if (shouldReassign) movedFromOverloadedFaculty = true;
+    return {
+      ...entry,
+      plan_version_id: proposedVersion.id,
+      faculty_id: shouldReassign ? facultyIds[2] : entry.faculty_id,
+    };
+  });
   unwrap(await admin.from("timetable_entries").insert(proposedEntries).select("id"), "Create proposed timetable");
   unwrap(
     await admin.from("workload_entries").insert(facultyIds.map((facultyId, index) => ({
       faculty_id: facultyId,
       plan_version_id: proposedVersion.id,
       responsibility_type: "teaching",
-      weekly_hours: workloadHours[index],
+      weekly_hours: [16, 21, 15, 10][index],
     }))).select("id"),
     "Create proposed workload"
   );
