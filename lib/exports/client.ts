@@ -11,9 +11,17 @@ function requireOptimizerUrl(): string {
 }
 
 async function postForBytes(path: string, body: unknown): Promise<{ bytes: Buffer; contentType: string }> {
+  const apiKey = process.env.OPTIMIZER_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPTIMIZER_API_KEY is not configured on the Next.js server.");
+  }
+
   const response = await fetch(`${requireOptimizerUrl()}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Optimizer-Key": apiKey,
+    },
     body: JSON.stringify(body),
     cache: "no-store",
   });
