@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { BackgroundEffects, ThemeToggle } from "@/components/BackgroundEffects";
+import { AppShellFrame } from "@/components/AppShellFrame";
 
 type Role = "hod" | "faculty" | "coordinator";
 type Page = "dashboard" | "schedule" | "imports" | "optimizer" | "requests" | "copilot" | "settings";
@@ -157,30 +157,34 @@ export function DemoExperience() {
     toast("Sample " + activeImport + " dataset loaded. Existing demo data replaced.");
   }
 
-  return <>
-    <BackgroundEffects />
-    <nav className="topnav">
-      <a className="logo" href="/" style={{ textDecoration: "none" }}>Load<span>Balance</span></a>
-      <div className="nav-right">
-        <span className="demo-badge">DEMO · LOCAL SAMPLE DATA</span>
-        <ThemeToggle />
-        <label htmlFor="demo-role" style={{ fontSize: ".7rem", color: "var(--paper-dim)" }}>VIEW AS</label>
-        <select id="demo-role" value={role} onChange={(e) => changeRole(e.target.value as Role)} style={{ background: "var(--ink-2)", color: "var(--paper)", border: "1px solid var(--line)", padding: ".5rem", borderRadius: "3px" }}>
-          <option value="hod">HOD</option><option value="faculty">Faculty</option><option value="coordinator">Coordinator</option>
-        </select>
-      </div>
-    </nav>
-    <div id="appShell">
-      <aside className="sidebar">
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: ".62rem", color: "var(--paper-dim)", letterSpacing: ".1em", textTransform: "uppercase", padding: ".2rem .7rem .8rem" }}>Demo workspace</div>
-        {nav[role].map((item) => <button key={item.page} className={"side-link " + (page === item.page ? "active" : "")} onClick={() => setPage(item.page)}><span className="ic">{item.icon}</span>{item.label}{item.page === "requests" && pending > 0 && role === "hod" && <span className="side-badge">{pending}</span>}</button>)}
-        <div className="sidebar-bottom">
-          <div className="sidebar-user"><div className="avatar">{role === "hod" ? "AR" : role === "faculty" ? "AR" : "MD"}</div><div className="who"><b>{profileName}</b><span>{roleName} · CSE-AI</span></div></div>
+  return (
+    <AppShellFrame
+      items={nav[role].map((item) => ({
+        href: item.page,
+        label: item.label,
+        icon: item.icon,
+        badge: item.page === "requests" && pending > 0 && role === "hod" ? pending : undefined,
+      }))}
+      fullName={profileName}
+      roleLabel={roleName + " · CSE-AI"}
+      activeHref={page}
+      onNavigate={(href) => setPage(href as Page)}
+      headerActions={
+        <>
+          <span className="demo-badge">DEMO · LOCAL SAMPLE DATA</span>
+          <label htmlFor="demo-role" style={{ fontSize: ".7rem", color: "var(--paper-dim)" }}>VIEW AS</label>
+          <select id="demo-role" value={role} onChange={(e) => changeRole(e.target.value as Role)} style={{ background: "var(--ink-2)", color: "var(--paper)", border: "1px solid var(--line)", padding: ".5rem", borderRadius: "3px" }}>
+            <option value="hod">HOD</option><option value="faculty">Faculty</option><option value="coordinator">Coordinator</option>
+          </select>
+        </>
+      }
+      footerAction={
+        <>
           <p style={{ fontSize: ".65rem", color: "var(--paper-dim)", padding: ".3rem .6rem", lineHeight: 1.5 }}>No account needed. Changes stay in this browser session.</p>
           <button className="sidebar-signout" onClick={reset}>↻ Reset demo</button>
-        </div>
-      </aside>
-      <main className="main">
+        </>
+      }
+    >
         <div className="topbar"><div><h1>{role === "faculty" && page === "dashboard" ? "My Schedule" : title}</h1><p>CSE-AI · Academic year 2026–27 · Demo workspace</p></div><span className="pill teal">SIMULATED DATA</span></div>
 
         {page === "dashboard" && role === "hod" && <>
@@ -230,8 +234,7 @@ export function DemoExperience() {
 
         {page === "settings" && <><Panel title="Profile"><Field label="Display name"><input value={profileName} onChange={e=>setProfileName(e.target.value)}/></Field><Field label="Role"><input disabled value={roleName}/></Field><button className="btn-ghost btn-sm" onClick={()=>toast("Profile name updated in local demo state.")}>Save profile</button></Panel><Panel title="Department"><Field label="Department"><input disabled value="Computer Science & Engineering — AI"/></Field><Field label="Academic year"><input disabled value="2026–27"/></Field><p style={{fontSize:".75rem",color:"var(--paper-dim)"}}>In the live app, department access and account preferences are managed securely by the signed-in HOD.</p></Panel></>}
         <p style={{fontSize:".68rem",color:"var(--paper-dim)",marginTop:"2rem",borderTop:"1px solid var(--line)",paddingTop:"1rem"}}>DEMO MODE · All changes are held in client-side state and disappear when you refresh. No authentication, Supabase access, uploads or external AI calls are used.</p>
-      </main>
-    </div>
     {notice&&<div role="status" style={{position:"fixed",right:"1.2rem",bottom:"1.2rem",zIndex:60,background:"var(--paper)",color:"var(--ink)",padding:"1rem 1.2rem",borderRadius:"5px",boxShadow:"0 10px 30px #0005",fontSize:".82rem"}}>{notice}</div>}
-  </>;
+    </AppShellFrame>
+  );;
 }
