@@ -4,7 +4,6 @@ import { useState } from "react";
 import { BackgroundEffects } from "@/components/BackgroundEffects";
 
 export default function LoginPage() {
-  const [role, setRole] = useState<"hod" | "faculty">("hod");
   const [error, setError] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
 
@@ -27,7 +26,6 @@ export default function LoginPage() {
         body: JSON.stringify({
           email: formData.get("email"),
           password: formData.get("password"),
-          role,
         }),
       });
       const data = await res.json();
@@ -52,15 +50,6 @@ export default function LoginPage() {
             Sign in to Load<span style={{ color: "var(--teal)", fontWeight: 400 }}>Balance</span>
           </h1>
 
-          <div style={{ display: "flex", gap: "4px", background: "color-mix(in srgb, var(--paper) 4%, transparent)", border: "1px solid var(--line)", borderRadius: "6px", padding: "4px", marginBottom: "1.4rem" }}>
-            <button type="button" onClick={() => setRole("hod")} className={role === "hod" ? "btn-primary role-tab" : "btn-ghost role-tab"} style={{ flex: 1, border: "none" }}>
-              HOD
-            </button>
-            <button type="button" onClick={() => setRole("faculty")} className={role === "faculty" ? "btn-primary role-tab" : "btn-ghost role-tab"} style={{ flex: 1, border: "none" }}>
-              Faculty
-            </button>
-          </div>
-
           <form onSubmit={handleSubmit} className="card panel">
             <div className="field">
               <label>Email</label>
@@ -72,7 +61,7 @@ export default function LoginPage() {
             </div>
             {error && <p style={{ color: "var(--flag)", fontSize: ".85rem", marginBottom: "1rem" }}>{error}</p>}
             <button type="submit" disabled={pending} className="btn-primary" style={{ width: "100%" }}>
-              {pending ? "Signing in…" : `Sign in as ${role === "hod" ? "HOD" : "Faculty"}`}
+              {pending ? "Signing in…" : "Sign in"}
             </button>
           </form>
 
