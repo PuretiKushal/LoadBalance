@@ -26,13 +26,13 @@ export default async function DemoGuidePage() {
         { title: "Review the workload", detail: "The dashboard starts with sample faculty workloads, including an overloaded faculty member.", href: "/dashboard", action: "Open dashboard" },
         { title: "Review a timetable proposal", detail: "A sample optimizer proposal is already waiting. Compare the old and proposed assignments, then approve or reject it.", href: "/schedule#simulation", action: "Open simulation" },
         { title: "Handle a faculty request", detail: "A sample leave request is waiting for review. Approve or reject it to see the request workflow.", href: "/leave", action: "Review requests" },
-        { title: "See the faculty experience", detail: "Use the role switcher in the header to open Faculty or Coordinator views. Your demo data stays in this isolated workspace.", href: "/notifications", action: "View notifications" },
+        { title: "Check demo notifications", detail: "The demo includes a pending leave request and a timetable proposal notification. Use the role switcher to explore the Faculty and Coordinator views.", href: "/notifications", action: "Open notifications" },
       ]
     : role === "coordinator"
       ? [
           { title: "Open your section timetable", detail: "The coordinator view shows the full section schedule, not just your own teaching periods.", href: "/coordinator", action: "Open coordinator view" },
           { title: "Generate a circulation copy", detail: "Use the PDF action to create a shareable timetable for your section.", href: "/coordinator", action: "Open PDF action" },
-          { title: "Switch roles", detail: "Use the header role switcher to return to HOD or Faculty and explore their workflows.", href: "/demo/guide", action: "Stay on this guide" },
+          { title: "Explore the faculty timetable", detail: "Coordinator accounts also have a normal faculty schedule. Use the header role switcher to return to HOD or Faculty workflows.", href: "/my-schedule", action: "Open faculty schedule" },
         ]
       : [
           { title: "Check your timetable and workload", detail: "Your faculty account has a preloaded weekly schedule and workload summary.", href: "/my-schedule", action: "Open my schedule" },
