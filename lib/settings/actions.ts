@@ -14,7 +14,7 @@ export async function updateFullName(formData: FormData) {
   const parsed = nameSchema.safeParse({ fullName: formData.get("fullName") });
   if (!parsed.success) return { error: parsed.error.errors[0].message };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.from("profiles").update({ full_name: parsed.data.fullName }).eq("id", profile.id);
   if (error) return { error: error.message };
 
@@ -33,7 +33,7 @@ export async function updateDesignation(formData: FormData) {
   const parsed = designationSchema.safeParse({ designation: formData.get("designation") });
   if (!parsed.success) return { error: "Choose a valid designation" };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.from("profiles").update({ designation: parsed.data.designation }).eq("id", profile.id);
   if (error) return { error: error.message };
 
