@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { transferDemoAssignments } from "@/lib/demo/policy";
 
 type DemoRole = "hod" | "faculty" | "coordinator";
 
@@ -225,19 +226,11 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
   // Move two teaching periods from the overloaded assistant professor to
   // the associate professor. This takes their combined teaching + service
   // workload from 22/14 hours to 20/16, bringing both to their caps.
-  let movedAssignments = 0;
-  const proposedEntries = baseEntries.map((entry: Record<string, string>) => {
-    const shouldReassign = movedAssignments < 2 && entry.faculty_id === facultyIds[1];
-    if (shouldReassign) movedAssignments++;
-    return {
-      ...entry,
-      plan_version_id: proposedVersion.id,
-      faculty_id: shouldReassign ? facultyIds[2] : entry.faculty_id,
-    };
-  });
-  if (movedAssignments !== 2) {
-    throw new Error("Build proposed timetable: expected two assignments to rebalance workload");
-  }
+  const transferredEntries = transferDemoAssignments(baseEntries, facultyIds[1], facultyIds[2], 2);
+  const proposedEntries = transferredEntries.map((entry: Record<string, string>) => ({
+    ...entry,
+    plan_version_id: proposedVersion.id,
+  }));
   unwrap(await admin.from("timetable_entries").insert(proposedEntries).select("id"), "Create proposed timetable");
   const proposedWorkloadBreakdown = [
     [{ type: "teaching", hours: 10 }, { type: "coordination", hours: 3 }, { type: "mentoring", hours: 3 }],
