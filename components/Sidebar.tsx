@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { signOut } from "@/lib/auth/actions";
 
 export interface NavItem {
@@ -23,7 +24,7 @@ export function Sidebar({
   roleLabel: string;
   activeHref?: string;
   onNavigate?: (href: string) => void;
-  footerAction?: React.ReactNode;
+  footerAction?: ReactNode;
 }) {
   const pathname = usePathname();
   const initials = fullName
