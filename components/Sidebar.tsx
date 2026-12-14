@@ -14,10 +14,16 @@ export function Sidebar({
   items,
   fullName,
   roleLabel,
+  activeHref,
+  onNavigate,
+  footerAction,
 }: {
   items: NavItem[];
   fullName: string;
   roleLabel: string;
+  activeHref?: string;
+  onNavigate?: (href: string) => void;
+  footerAction?: React.ReactNode;
 }) {
   const pathname = usePathname();
   const initials = fullName
@@ -50,11 +56,13 @@ export function Sidebar({
             <span>{roleLabel}</span>
           </div>
         </div>
-        <form action={signOut}>
-          <button className="sidebar-signout" type="submit">
-            Sign out →
-          </button>
-        </form>
+        {footerAction ?? (
+          <form action={signOut}>
+            <button className="sidebar-signout" type="submit">
+              Sign out →
+            </button>
+          </form>
+        )}
       </div>
     </aside>
   );
