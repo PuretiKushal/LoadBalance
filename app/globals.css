@@ -194,3 +194,34 @@ section.block { position: relative; z-index: 2; padding: 8rem 6vw; border-top: 1
   .step-row { grid-template-columns: 50px 1fr; }
   .nav-links { display: none; }
 }
+
+
+/* Demo workspace responsive layout and table overflow */
+#appShell .main { min-width: 0; }
+#appShell .main table { min-width: 620px; }
+#appShell .main .card { overflow: hidden; }
+#appShell .main .card > div { min-width: 0; }
+#appShell .main input, #appShell .main select, #appShell .main textarea { max-width: 100%; }
+#appShell .sidebar .side-link { cursor: pointer; }
+@media (max-width: 760px) {
+  #appShell { grid-template-columns: 1fr; padding-top: 4.3rem; }
+  #appShell .sidebar { position: sticky; top: 4.3rem; z-index: 15; height: auto; padding: .55rem .75rem; border-right: 0; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 94%, transparent); overflow-x: auto; }
+  #appShell .sidebar > div:first-child { display: none; }
+  #appShell .sidebar .side-link { display: inline-flex; width: auto; white-space: nowrap; margin: 0 .25rem 0 0; padding: .65rem .75rem; }
+  #appShell .sidebar .sidebar-bottom { display: none; }
+  #appShell .sidebar { flex-direction: row; }
+  #appShell .main { padding: 1.35rem 1rem 4rem; }
+  #appShell .main .topbar { margin-bottom: 1.25rem; }
+  #appShell .main .stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  #appShell .main .panel { padding: 1rem; }
+  #appShell .main .card { overflow-x: auto; }
+  .topnav { padding: .8rem 1rem; }
+  .topnav .nav-right { gap: .5rem; }
+  .demo-badge { display: none; }
+  #demo-role { max-width: 112px; }
+}
+@media (max-width: 420px) {
+  #appShell .main .stat-card { padding: .9rem; }
+  #appShell .main .stat-card .val { font-size: 1.55rem; }
+  #appShell .main .topbar h1 { font-size: 1.3rem; }
+}
