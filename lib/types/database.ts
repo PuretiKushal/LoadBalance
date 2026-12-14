@@ -337,6 +337,7 @@ export interface Database {
           status: NotificationStatus;
           payload: unknown;
           created_at: string;
+          read_at: string | null;
         };
         Insert: {
           id?: string;
@@ -346,6 +347,7 @@ export interface Database {
           status?: NotificationStatus;
           payload?: unknown;
           created_at?: string;
+          read_at?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["notifications"]["Insert"]>;
         Relationships: [];
