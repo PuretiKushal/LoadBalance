@@ -601,7 +601,6 @@ export async function importTimetableRows(input: unknown, dryRun = false) {
   ])).values()];
   const { error: qualificationError } = await supabase.from("faculty_courses").upsert(qualifications, {
     onConflict: "faculty_id,course_id,section_id",
-    ignoreDuplicates: true,
   });
   if (qualificationError) {
     await supabase.from("plan_versions").delete().eq("id", version.id);
