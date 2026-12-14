@@ -63,6 +63,7 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
         password,
         email_confirm: true,
         user_metadata: { full_name: person.name, demo_account: true },
+        app_metadata: { demo_mode: true },
       }),
       "Create demo faculty account"
     );
