@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
+import { getDemoRoleProfileUpdate, getDemoRoleRedirect, isAuthorizedDemoMember } from "@/lib/demo/policy";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   if (!profile?.department_id) return NextResponse.json({ error: "This account has no demo workspace." }, { status: 403 });
 
   const { data: department } = await admin.from("departments").select("id, is_demo").eq("id", profile.department_id).maybeSingle();
-  if (!department?.is_demo) return NextResponse.json({ error: "Role switching is available only inside a demo workspace." }, { status: 403 });
+  if (!isAuthorizedDemoMember(auth.user, profile, department)) return NextResponse.json({ error: "Role switching is available only inside your own demo workspace." }, { status: 403 });
 
   let coordinatorSectionId: string | null = null;
   if (parsed.data.role === "coordinator") {
@@ -48,6 +49,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     success: true,
-    redirectTo: parsed.data.role === "hod" ? "/dashboard" : parsed.data.role === "coordinator" ? "/coordinator" : "/my-schedule",
+    redirectTo: getDemoRoleRedirect(parsed.data.role),
   });
 }
