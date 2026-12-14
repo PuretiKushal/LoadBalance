@@ -27,6 +27,9 @@ export async function POST(request: Request) {
     );
   }
 
+  const { error: cleanupError } = await admin.rpc("cleanup_expired_demo_workspaces");
+  if (cleanupError) return NextResponse.json({ error: "Demo mode is temporarily unavailable." }, { status: 503 });
+
   const email = `demo-${randomUUID()}@example.com`;
   const password = randomBytes(32).toString("base64url");
   const { data: created, error: createError } = await admin.auth.admin.createUser({
