@@ -123,7 +123,7 @@ export function BulkTimetableImport() {
     <div className="card panel" style={{ marginTop: "1rem" }}>
       <h3>Import an existing timetable</h3>
       <p style={{ fontSize: ".85rem", color: "var(--paper-dim)", marginBottom: ".8rem" }}>
-        Upload a CSV exported from Excel or Google Sheets. Map the columns, validate every assignment against this department, then import it as a draft. Your published timetable will not be changed.
+        Upload a CSV exported from Excel or Google Sheets. Map the columns, validate every assignment against this department, then send it to the same review-and-approval flow used by optimizer simulations. Your published timetable will not be changed.
       </p>
       <div className="field">
         <label>Timetable CSV</label>
@@ -162,7 +162,7 @@ export function BulkTimetableImport() {
               {busy === "validate" ? "Validating…" : "Validate all rows"}
             </button>
             <button type="button" className="btn-primary btn-sm" disabled={busy !== null || validatedCount === null} onClick={commit}>
-              {busy === "import" ? "Importing…" : `Import ${validatedCount ?? data.length} rows as draft`}
+              {busy === "import" ? "Importing…" : `Import ${validatedCount ?? data.length} rows for review`}
             </button>
           </div>
         </>
