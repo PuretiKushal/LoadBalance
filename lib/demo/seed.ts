@@ -14,6 +14,7 @@ function unwrap(result: any, label: string): any {
 export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, existingOwner = false) {
   const admin = createServiceRoleClient() as any;
   let departmentId: string | null = null;
+  const createdFacultyIds: string[] = [];
   try {
   const suffix = randomUUID().slice(0, 8);
   const department = unwrap(
@@ -72,6 +73,7 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
     );
     if (!created.user) throw new Error("Create demo faculty account: no user returned");
     facultyIds.push(created.user.id);
+    createdFacultyIds.push(created.user.id);
     unwrap(
       await admin.from("profiles").insert({
         id: created.user.id,
@@ -306,6 +308,10 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
       if (cleanupError) {
         throw new Error(`Demo setup failed and automatic cleanup also failed: ${cleanupError.message}`, { cause: error });
       }
+    }
+    for (const facultyId of createdFacultyIds) {
+      const { error: deleteError } = await admin.auth.admin.deleteUser(facultyId);
+      if (deleteError) console.error("Could not remove a partially seeded demo faculty account:", deleteError.message);
     }
     throw error;
   }
