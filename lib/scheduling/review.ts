@@ -93,11 +93,16 @@ export async function getSimulationReview(simulationId: string): Promise<Simulat
   };
   const before = sumHours(oldWork);
   const after = sumHours(newWork);
-  const workload = ids([...before.keys(), ...after.keys()]).map((id) => ({
-    faculty: facultyMap.get(id) ?? "Unknown faculty",
-    before: before.get(id) ?? 0,
-    after: after.get(id) ?? 0,
-  })).sort((a, b) => a.faculty.localeCompare(b.faculty));
+  const workload = ids([...before.keys(), ...after.keys()]).map((id) => {
+    const designation = (faculty ?? []).find((person) => person.id === id)?.designation;
+    const cap = (limits ?? []).find((limit) => limit.designation === designation)?.weekly_hours;
+    return {
+      faculty: facultyMap.get(id) ?? "Unknown faculty",
+      before: before.get(id) ?? 0,
+      after: after.get(id) ?? 0,
+      cap: cap == null ? null : Number(cap),
+    };
+  }).sort((a, b) => a.faculty.localeCompare(b.faculty));
 
   const rawExceptions = (simulation.extra_hours_summary ?? {}) as Record<string, number>;
   const exceptions = Object.entries(rawExceptions).map(([id, extraHours]) => ({
