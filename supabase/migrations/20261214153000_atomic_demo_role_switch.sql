@@ -6,7 +6,7 @@ create or replace function public.switch_demo_role(
 returns void
 language plpgsql
 security definer
-set search_path = public, auth, pg_temp
+set search_path = ''
 as $$
 declare
   demo_department_id uuid;
@@ -16,7 +16,7 @@ begin
     raise exception 'Not authorized' using errcode = '42501';
   end if;
 
-  if p_role not in ('hod', 'faculty', 'coordinator') then
+  if p_role is null or p_role not in ('hod', 'faculty', 'coordinator') then
     raise exception 'Invalid demo role' using errcode = '22023';
   end if;
 
