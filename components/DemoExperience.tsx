@@ -67,7 +67,7 @@ function timeRange(value: string): [number, number] | null {
   const end = Number(match[3]) * 60 + Number(match[4]);
   return end > start ? [start, end] : null;
 }
-\nfunction Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="field"><label>{label}</label>{children}</div>;
 }
 
