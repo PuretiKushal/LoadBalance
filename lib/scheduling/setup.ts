@@ -412,3 +412,191 @@ function parseSessionsPerWeek(notes: string | null): number {
   const match = notes?.match(/sessions_per_week:(\d+)/);
   return match ? parseInt(match[1], 10) : 1;
 }
+
+
+
+const timetableImportRowSchema = z.object({
+  section: z.string().trim().min(1),
+  course: z.string().trim().min(1),
+  faculty: z.string().trim().min(1),
+  day: z.string().trim().min(1),
+  startTime: z.string().trim().min(1),
+  endTime: z.string().trim().min(1),
+  room: z.string().trim().optional().default(""),
+});
+const timetableImportSchema = z.array(timetableImportRowSchema).min(1).max(2000);
+
+function normalizeImportValue(value: string) {
+  return value.trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+}
+
+function parseImportDay(value: string): number | null {
+  const normalized = normalizeImportValue(value);
+  const aliases: Record<string, number> = {
+    mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, wednesday: 3,
+    thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5,
+    sat: 6, saturday: 6, sun: 7, sunday: 7,
+  };
+  if (/^[1-7]$/.test(normalized)) return Number(normalized);
+  return aliases[normalized] ?? null;
+}
+
+function normalizeImportTime(value: string): string | null {
+  const match = value.trim().match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(am|pm)?$/i);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const second = Number(match[3] ?? 0);
+  const meridiem = match[4]?.toLowerCase();
+  if (minute > 59 || second > 59 || hour > (meridiem ? 12 : 23) || hour < (meridiem ? 1 : 0)) return null;
+  if (meridiem === "pm" && hour !== 12) hour += 12;
+  if (meridiem === "am" && hour === 12) hour = 0;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}`;
+}
+
+/**
+ * Imports a reviewed timetable into a new draft version. The currently
+ * published version is never modified. Names/codes are resolved only inside
+ * the caller's department; ambiguous and conflicting rows are rejected.
+ */
+export async function importTimetableRows(input: unknown) {
+  const auth = await requireHodDepartment();
+  if (!auth.ok) return { error: auth.error };
+
+  const parsed = timetableImportSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid timetable rows" };
+
+  const supabase = await createClient();
+  const [{ data: sections }, { data: courses }, { data: faculty }, { data: slots }, { data: rooms }, { data: latest }] =
+    await Promise.all([
+      supabase.from("sections").select("id, name").eq("department_id", auth.departmentId),
+      supabase.from("courses").select("id, code, name, required_hours").eq("department_id", auth.departmentId),
+      supabase.from("profiles").select("id, full_name, email").eq("department_id", auth.departmentId).eq("role", "faculty"),
+      supabase.from("time_slots").select("id, day_of_week, start_time, end_time, slot_type").eq("department_id", auth.departmentId),
+      supabase.from("rooms").select("id, name").eq("department_id", auth.departmentId),
+      supabase.from("plan_versions").select("version_number").eq("department_id", auth.departmentId).order("version_number", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+
+  const indexBy = <T extends { id: string }>(items: T[], key: (item: T) => string) => {
+    const map = new Map<string, T[]>();
+    for (const item of items) {
+      const normalized = normalizeImportValue(key(item));
+      map.set(normalized, [...(map.get(normalized) ?? []), item]);
+    }
+    return map;
+  };
+  const sectionIndex = indexBy(sections ?? [], (x) => x.name);
+  const courseIndex = indexBy(courses ?? [], (x) => x.code);
+  const courseNameIndex = indexBy(courses ?? [], (x) => x.name);
+  const facultyIndex = indexBy(faculty ?? [], (x) => x.full_name);
+  const emailIndex = indexBy(faculty ?? [], (x) => x.email);
+  const roomIndex = indexBy(rooms ?? [], (x) => x.name);
+  const slotIndex = new Map((slots ?? []).map((slot) => [
+    `${slot.day_of_week}|${String(slot.start_time).slice(0, 5)}|${String(slot.end_time).slice(0, 5)}`,
+    slot,
+  ]));
+
+  const issues: string[] = [];
+  const resolved: { section_id: string; course_id: string; faculty_id: string; time_slot_id: string; room_id: string | null; weekly_hours: number }[] = [];
+  const sectionSlotKeys = new Set<string>();
+  const facultySlotKeys = new Set<string>();
+
+  const resolveOne = <T,>(index: Map<string, T[]>, value: string, label: string, line: number): T | null => {
+    const matches = index.get(normalizeImportValue(value)) ?? [];
+    if (matches.length !== 1) {
+      issues.push(`Row ${line}: ${matches.length === 0 ? "Unknown" : "Ambiguous"} ${label} "${value}"`);
+      return null;
+    }
+    return matches[0];
+  };
+
+  parsed.data.forEach((row, index) => {
+    const line = index + 2;
+    const section = resolveOne(sectionIndex, row.section, "section", line);
+    const course = resolveOne(courseIndex, row.course, "course code", line)
+      ?? resolveOne(courseNameIndex, row.course, "course", line);
+    const member = resolveOne(facultyIndex, row.faculty, "faculty name", line)
+      ?? resolveOne(emailIndex, row.faculty, "faculty email", line);
+    const day = parseImportDay(row.day);
+    const start = normalizeImportTime(row.startTime);
+    const end = normalizeImportTime(row.endTime);
+    if (!day) issues.push(`Row ${line}: Invalid day "${row.day}"`);
+    if (!start || !end || start >= end) issues.push(`Row ${line}: Invalid time range "${row.startTime}–${row.endTime}"`);
+    const slot = day && start && end ? slotIndex.get(`${day}|${start.slice(0, 5)}|${end.slice(0, 5)}`) : null;
+    if (day && start && end && !slot) issues.push(`Row ${line}: No matching department time slot for ${row.day} ${row.startTime}–${row.endTime}`);
+    let roomId: string | null = null;
+    if (row.room) {
+      const room = resolveOne(roomIndex, row.room, "room", line);
+      roomId = room?.id ?? null;
+    }
+    if (!section || !course || !member || !slot) return;
+
+    const sectionSlot = `${section.id}|${slot.id}`;
+    const facultySlot = `${member.id}|${slot.id}`;
+    if (sectionSlotKeys.has(sectionSlot)) issues.push(`Row ${line}: Section "${section.name}" has more than one class in this time slot`);
+    if (facultySlotKeys.has(facultySlot)) issues.push(`Row ${line}: Faculty "${member.full_name}" is assigned to overlapping classes`);
+    sectionSlotKeys.add(sectionSlot);
+    facultySlotKeys.add(facultySlot);
+    resolved.push({
+      section_id: section.id,
+      course_id: course.id,
+      faculty_id: member.id,
+      time_slot_id: slot.id,
+      room_id: roomId,
+      weekly_hours: Number(course.required_hours),
+    });
+  });
+
+  if (issues.length) return { error: `Import blocked by ${issues.length} issue(s):\\n${issues.slice(0, 30).join("\\n")}${issues.length > 30 ? "\\n…and more. Fix the source file and try again." : ""}` };
+  if (resolved.length !== parsed.data.length) return { error: "Some rows could not be resolved. Nothing was imported." };
+
+  const versionNumber = (latest?.version_number ?? 0) + 1;
+  const { data: version, error: versionError } = await supabase.from("plan_versions").insert({
+    department_id: auth.departmentId,
+    version_number: versionNumber,
+    status: "draft",
+    based_on_version_id: null,
+  }).select("id").single();
+  if (versionError || !version) return { error: versionError?.message ?? "Could not create a draft timetable version" };
+
+  const { error: entryError } = await supabase.from("timetable_entries").insert(resolved.map((row) => ({
+    plan_version_id: version.id,
+    section_id: row.section_id,
+    course_id: row.course_id,
+    faculty_id: row.faculty_id,
+    time_slot_id: row.time_slot_id,
+    room_id: row.room_id,
+  })));
+  if (entryError) {
+    await supabase.from("plan_versions").delete().eq("id", version.id);
+    return { error: `Timetable rows were not imported: ${entryError.message}` };
+  }
+
+  const qualifications = [...new Map(resolved.map((row) => [
+    `${row.faculty_id}|${row.course_id}|${row.section_id}`,
+    { faculty_id: row.faculty_id, course_id: row.course_id, section_id: row.section_id, is_qualified: true, is_active_assignment: true },
+  ])).values()];
+  const { error: qualificationError } = await supabase.from("faculty_courses").upsert(qualifications, {
+    onConflict: "faculty_id,course_id,section_id",
+    ignoreDuplicates: true,
+  });
+  if (qualificationError) {
+    await supabase.from("plan_versions").delete().eq("id", version.id);
+    return { error: `Could not save faculty-course qualifications: ${qualificationError.message}` };
+  }
+
+  const { error: workloadError } = await supabase.from("workload_entries").insert(resolved.map((row) => ({
+    faculty_id: row.faculty_id,
+    plan_version_id: version.id,
+    responsibility_type: "teaching" as const,
+    weekly_hours: row.weekly_hours,
+  })));
+  if (workloadError) {
+    await supabase.from("plan_versions").delete().eq("id", version.id);
+    return { error: `Could not save workload totals: ${workloadError.message}` };
+  }
+
+  revalidatePath("/schedule");
+  revalidatePath("/dashboard");
+  return { success: true as const, count: resolved.length, versionNumber };
+}
