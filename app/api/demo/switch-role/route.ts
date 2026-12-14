@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
-import { getDemoRoleProfileUpdate, getDemoRoleRedirect, isAuthorizedDemoMember } from "@/lib/demo/policy";
+import { getDemoRoleRedirect, isAuthorizedDemoMember } from "@/lib/demo/policy";
 
 export const dynamic = "force-dynamic";
 
@@ -20,31 +20,20 @@ export async function POST(request: Request) {
   if (!profile?.department_id) return NextResponse.json({ error: "This account has no demo workspace." }, { status: 403 });
 
   const { data: department } = await admin.from("departments").select("id, is_demo").eq("id", profile.department_id).maybeSingle();
-  if (!isAuthorizedDemoMember(auth.user, profile, department)) return NextResponse.json({ error: "Role switching is available only inside your own demo workspace." }, { status: 403 });
-
-  let coordinatorSectionId: string | null = null;
-  if (parsed.data.role === "coordinator") {
-    const { data: section } = await admin.from("sections").select("id").eq("department_id", department.id).order("name").limit(1).maybeSingle();
-    if (!section) return NextResponse.json({ error: "The demo coordinator section is unavailable." }, { status: 409 });
-    coordinatorSectionId = section.id;
+  if (!isAuthorizedDemoMember(auth.user, profile, department)) {
+    return NextResponse.json({ error: "Role switching is available only inside your own demo workspace." }, { status: 403 });
   }
 
-  const update = {
-    role: parsed.data.role === "hod" ? "hod" : "faculty",
-    is_coordinator: parsed.data.role === "coordinator",
-    coordinator_section_id: coordinatorSectionId,
-  };
-  const { error: updateError } = await admin.from("profiles").update(update).eq("id", auth.user.id);
-  if (updateError) return NextResponse.json({ error: "Couldn't switch demo role. Please try again." }, { status: 500 });
-
-  if (parsed.data.role === "hod") {
-    const { error } = await admin.from("departments").update({ hod_id: auth.user.id }).eq("id", department.id);
-    if (error) return NextResponse.json({ error: "Role switched, but the HOD assignment couldn't be refreshed." }, { status: 500 });
-    await admin.from("sections").update({ coordinator_id: null }).eq("coordinator_id", auth.user.id).eq("department_id", department.id);
-  } else if (parsed.data.role === "coordinator") {
-    await admin.from("sections").update({ coordinator_id: auth.user.id }).eq("id", coordinatorSectionId);
-  } else {
-    await admin.from("sections").update({ coordinator_id: null }).eq("coordinator_id", auth.user.id).eq("department_id", department.id);
+  const { error } = await admin.rpc("switch_demo_role", {
+    p_owner_id: auth.user.id,
+    p_role: parsed.data.role,
+  });
+  if (error) {
+    const unavailable = /section is unavailable/i.test(error.message);
+    return NextResponse.json(
+      { error: unavailable ? "The demo coordinator section is unavailable." : "Couldn't switch demo role. Please try again." },
+      { status: unavailable ? 409 : 500 }
+    );
   }
 
   return NextResponse.json({
