@@ -191,13 +191,20 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
     "Create demo timetable"
   );
 
-  const workloadHours = [16, 22, 14, 10];
-  const workloadRows = facultyIds.map((facultyId, index) => ({
-    faculty_id: facultyId,
-    plan_version_id: baseVersion.id,
-    responsibility_type: "teaching",
-    weekly_hours: workloadHours[index],
-  }));
+  const baseWorkloadBreakdown = [
+    [{ type: "teaching", hours: 10 }, { type: "coordination", hours: 3 }, { type: "mentoring", hours: 3 }],
+    [{ type: "teaching", hours: 10 }, { type: "lab", hours: 4 }, { type: "mentoring", hours: 8 }],
+    [{ type: "teaching", hours: 10 }, { type: "mentoring", hours: 4 }],
+    [{ type: "teaching", hours: 10 }],
+  ];
+  const workloadRows = facultyIds.flatMap((facultyId, index) =>
+    baseWorkloadBreakdown[index].map((item) => ({
+      faculty_id: facultyId,
+      plan_version_id: baseVersion.id,
+      responsibility_type: item.type,
+      weekly_hours: item.hours,
+    }))
+  );
   unwrap(await admin.from("workload_entries").insert(workloadRows).select("id"), "Create demo workload");
 
   const proposedVersion = unwrap(
@@ -222,13 +229,21 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
     };
   });
   unwrap(await admin.from("timetable_entries").insert(proposedEntries).select("id"), "Create proposed timetable");
+  const proposedWorkloadBreakdown = [
+    [{ type: "teaching", hours: 10 }, { type: "coordination", hours: 3 }, { type: "mentoring", hours: 3 }],
+    [{ type: "teaching", hours: 9 }, { type: "lab", hours: 4 }, { type: "mentoring", hours: 8 }],
+    [{ type: "teaching", hours: 11 }, { type: "mentoring", hours: 4 }],
+    [{ type: "teaching", hours: 10 }],
+  ];
   unwrap(
-    await admin.from("workload_entries").insert(facultyIds.map((facultyId, index) => ({
-      faculty_id: facultyId,
-      plan_version_id: proposedVersion.id,
-      responsibility_type: "teaching",
-      weekly_hours: [16, 21, 15, 10][index],
-    }))).select("id"),
+    await admin.from("workload_entries").insert(facultyIds.flatMap((facultyId, index) =>
+      proposedWorkloadBreakdown[index].map((item) => ({
+        faculty_id: facultyId,
+        plan_version_id: proposedVersion.id,
+        responsibility_type: item.type,
+        weekly_hours: item.hours,
+      }))
+    )).select("id"),
     "Create proposed workload"
   );
   const simulation = unwrap(
