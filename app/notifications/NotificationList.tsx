@@ -21,6 +21,13 @@ function notificationText(eventType: string) {
         href: "/my-schedule",
         action: "View timetable",
       };
+    case "REQUEST_SUBMITTED":
+      return {
+        title: "A new faculty request needs review",
+        detail: "A faculty member submitted a request for your department.",
+        href: "/leave",
+        action: "Review request",
+      };
     case "REQUEST_APPROVED":
       return {
         title: "Your request was approved",
