@@ -171,6 +171,7 @@ export interface Database {
       time_slots: {
         Row: {
           id: string;
+          department_id: string;
           day_of_week: number;
           start_time: string;
           end_time: string;
@@ -179,6 +180,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          department_id: string;
           day_of_week: number;
           start_time: string;
           end_time: string;

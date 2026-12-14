@@ -4,7 +4,10 @@ solely because OR-Tools CP-SAT has no good equivalent elsewhere. Called by
 the Next.js app over HTTPS; never talked to directly by the browser.
 """
 
-from fastapi import FastAPI
+import hmac
+import os
+
+from fastapi import FastAPI, Header, HTTPException, Depends
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -19,6 +22,14 @@ from exports.pdf import build_lesson_plan_pdf, build_quiz_pdf, build_assignment_
 from exports.pptx_builder import build_pptx
 
 app = FastAPI(title="LoadBalance Optimizer")
+
+
+def require_optimizer_key(x_optimizer_key: str | None = Header(default=None)):
+    expected = os.getenv("OPTIMIZER_API_KEY")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Optimizer API key is not configured")
+    if not x_optimizer_key or not hmac.compare_digest(x_optimizer_key, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized")
 
 
 # ---------- request/response schemas (Pydantic, separate from the solver's
@@ -76,7 +87,7 @@ def health():
 
 
 @app.post("/optimize", response_model=OptimizeResponse)
-def optimize(body: OptimizeRequestIn):
+def optimize(body: OptimizeRequestIn, _auth: None = Depends(require_optimizer_key)):
     req = OptimizeRequest(
         time_slot_ids=body.time_slot_ids,
         requirements=[
@@ -179,25 +190,25 @@ class PptOutlineIn(BaseModel):
 
 
 @app.post("/exports/pdf/lesson-plan")
-def export_lesson_plan_pdf(body: LessonPlanIn):
+def export_lesson_plan_pdf(body: LessonPlanIn, _auth: None = Depends(require_optimizer_key)):
     pdf_bytes = build_lesson_plan_pdf(body.model_dump())
     return Response(content=pdf_bytes, media_type="application/pdf")
 
 
 @app.post("/exports/pdf/quiz")
-def export_quiz_pdf(body: QuizIn):
+def export_quiz_pdf(body: QuizIn, _auth: None = Depends(require_optimizer_key)):
     pdf_bytes = build_quiz_pdf(body.model_dump())
     return Response(content=pdf_bytes, media_type="application/pdf")
 
 
 @app.post("/exports/pdf/assignment")
-def export_assignment_pdf(body: AssignmentIn):
+def export_assignment_pdf(body: AssignmentIn, _auth: None = Depends(require_optimizer_key)):
     pdf_bytes = build_assignment_pdf(body.model_dump())
     return Response(content=pdf_bytes, media_type="application/pdf")
 
 
 @app.post("/exports/pptx")
-def export_pptx(body: PptOutlineIn):
+def export_pptx(body: PptOutlineIn, _auth: None = Depends(require_optimizer_key)):
     pptx_bytes = build_pptx(body.model_dump())
     return Response(
         content=pptx_bytes,
@@ -224,6 +235,6 @@ class CirculationTimetableIn(BaseModel):
 
 
 @app.post("/exports/pdf/circulation-timetable")
-def export_circulation_timetable_pdf(body: CirculationTimetableIn):
+def export_circulation_timetable_pdf(body: CirculationTimetableIn, _auth: None = Depends(require_optimizer_key)):
     pdf_bytes = build_circulation_timetable_pdf(body.model_dump())
     return Response(content=pdf_bytes, media_type="application/pdf")

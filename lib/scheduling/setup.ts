@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/rbac";
 
 async function requireHodDepartment(): Promise<
@@ -204,14 +204,14 @@ export async function generateStandardTimeSlots(formData: FormData) {
   if (!parsed.success) return { error: parsed.error.errors[0].message };
   const { days, periodsPerDay, periodMinutes, startHour } = parsed.data;
 
-  const rows: { day_of_week: number; start_time: string; end_time: string; slot_type: "regular" }[] = [];
+  const rows: { department_id: string; day_of_week: number; start_time: string; end_time: string; slot_type: "regular" }[] = [];
   for (let day = 1; day <= days; day++) {
     for (let period = 0; period < periodsPerDay; period++) {
       const startMinutesTotal = startHour * 60 + period * periodMinutes;
       const endMinutesTotal = startMinutesTotal + periodMinutes;
       const fmt = (mins: number) =>
         `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}:00`;
-      rows.push({ day_of_week: day, start_time: fmt(startMinutesTotal), end_time: fmt(endMinutesTotal), slot_type: "regular" });
+      rows.push({ department_id: auth.departmentId, day_of_week: day, start_time: fmt(startMinutesTotal), end_time: fmt(endMinutesTotal), slot_type: "regular" });
     }
   }
 
@@ -306,17 +306,31 @@ export async function assignCoordinator(formData: FormData) {
   });
   if (!parsed.success) return { error: "Select a faculty member and section" };
 
-  const supabase = createClient();
-  // A faculty member coordinates exactly one section at a time in this
-  // model — spec 5's "dual dashboard" is about a faculty member having
-  // BOTH a teaching view and a coordinator view simultaneously, not about
-  // coordinating multiple sections at once.
-  const { error } = await supabase
+  // Validate both records in the caller's department before using the
+  // server-only service role for this privileged profile-field update.
+  const admin = createServiceRoleClient();
+  const [{ data: faculty }, { data: section }] = await Promise.all([
+    admin.from("profiles").select("id, role, department_id").eq("id", parsed.data.facultyId).maybeSingle(),
+    admin.from("sections").select("id, department_id").eq("id", parsed.data.sectionId).maybeSingle(),
+  ]);
+  if (!faculty || faculty.role !== "faculty" || faculty.department_id !== auth.departmentId) {
+    return { error: "Select a faculty member from your department" };
+  }
+  if (!section || section.department_id !== auth.departmentId) {
+    return { error: "Select a section from your department" };
+  }
+
+  // This field is privileged and intentionally cannot be changed through
+  // the ordinary authenticated profiles UPDATE policy.
+  const { data: updated, error } = await admin
     .from("profiles")
     .update({ is_coordinator: true, coordinator_section_id: parsed.data.sectionId })
     .eq("id", parsed.data.facultyId)
-    .eq("department_id", auth.departmentId);
+    .eq("department_id", auth.departmentId)
+    .select("id")
+    .maybeSingle();
   if (error) return { error: error.message };
+  if (!updated) return { error: "Faculty coordinator assignment was not applied" };
 
   revalidatePath("/schedule");
   return { success: true };
@@ -338,7 +352,7 @@ export async function getDepartmentSetupSummary(departmentId: string): Promise<D
     await Promise.all([
       supabase.from("sections").select("id, name, branch, semester").eq("department_id", departmentId),
       supabase.from("courses").select("id, code, name, type, required_hours, qualification_notes").eq("department_id", departmentId),
-      supabase.from("time_slots").select("id", { count: "exact" }),
+      supabase.from("time_slots").select("id", { count: "exact" }).eq("department_id", departmentId),
       supabase.from("faculty_courses").select("id, faculty_id, course_id, section_id"),
       supabase
         .from("profiles")
