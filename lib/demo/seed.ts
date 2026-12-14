@@ -300,18 +300,32 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
 
   return { departmentId, simulationId: simulation.id, role: "hod" as DemoRole };
   } catch (error) {
+    let cleanupFailure: string | null = null;
     if (departmentId) {
-      const { error: cleanupError } = await admin.rpc("cleanup_demo_workspace_seed", {
-        p_department_id: departmentId,
-        p_owner_id: ownerId,
-      });
-      if (cleanupError) {
-        throw new Error(`Demo setup failed and automatic cleanup also failed: ${cleanupError.message}`, { cause: error });
+      try {
+        const { error: cleanupError } = await admin.rpc("cleanup_demo_workspace_seed", {
+          p_department_id: departmentId,
+          p_owner_id: ownerId,
+        });
+        if (cleanupError) cleanupFailure = cleanupError.message;
+      } catch (cleanupError) {
+        cleanupFailure = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
       }
     }
     for (const facultyId of createdFacultyIds) {
-      const { error: deleteError } = await admin.auth.admin.deleteUser(facultyId);
-      if (deleteError) console.error("Could not remove a partially seeded demo faculty account:", deleteError.message);
+      try {
+        const { error: deleteError } = await admin.auth.admin.deleteUser(facultyId);
+        if (deleteError) {
+          cleanupFailure = [cleanupFailure, `Auth user ${facultyId}: ${deleteError.message}`].filter(Boolean).join("; ");
+        }
+      } catch (deleteError) {
+        const message = deleteError instanceof Error ? deleteError.message : String(deleteError);
+        cleanupFailure = [cleanupFailure, `Auth user ${facultyId}: ${message}`].filter(Boolean).join("; ");
+      }
+    }
+    if (cleanupFailure) {
+      console.error("Demo setup failed; cleanup was incomplete:", cleanupFailure);
+      throw new Error(`Demo setup failed and automatic cleanup was incomplete: ${cleanupFailure}`, { cause: error });
     }
     throw error;
   }
