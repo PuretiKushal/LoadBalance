@@ -24,7 +24,7 @@ export default async function SchedulePage() {
         </div>
       </div>
 
-      <div className="card panel" style={{ marginBottom: "1.5rem" }}>
+      <div id="sections" className="card panel" style={{ marginBottom: "1.5rem" }}>
         <h3>1. Sections ({summary.sections.length})</h3>
         <SectionForm />
         {summary.sections.length > 0 && (
@@ -49,7 +49,7 @@ export default async function SchedulePage() {
         )}
       </div>
 
-      <div className="card panel" style={{ marginBottom: "1.5rem" }}>
+      <div id="courses" className="card panel" style={{ marginBottom: "1.5rem" }}>
         <h3>2. Courses ({summary.courses.length})</h3>
         <CourseForm />
         <BulkCourseImport />
@@ -79,12 +79,12 @@ export default async function SchedulePage() {
         )}
       </div>
 
-      <div className="card panel" style={{ marginBottom: "1.5rem" }}>
+      <div id="time-slots" className="card panel" style={{ marginBottom: "1.5rem" }}>
         <h3>3. Weekly Time-Slot Grid</h3>
         <TimeSlotForm existingCount={summary.timeSlotCount} />
       </div>
 
-      <div className="card panel" style={{ marginBottom: "1.5rem" }}>
+      <div id="qualifications" className="card panel" style={{ marginBottom: "1.5rem" }}>
         <h3>4. Faculty Qualifications ({summary.qualifications.length})</h3>
         {summary.facultyList.length === 0 ? (
           <p style={{ fontSize: ".85rem", color: "var(--paper-dim)" }}>
@@ -120,7 +120,7 @@ export default async function SchedulePage() {
         )}
       </div>
 
-      <div className="card panel" style={{ marginBottom: "1.5rem" }}>
+      <div id="coordinators" className="card panel" style={{ marginBottom: "1.5rem" }}>
         <h3>5. Section Coordinators ({summary.coordinators.length})</h3>
         <p style={{ fontSize: ".85rem", color: "var(--paper-dim)", marginBottom: "1rem" }}>
           A coordinator gets a second dashboard showing their section&apos;s full weekly timetable and a
@@ -151,7 +151,7 @@ export default async function SchedulePage() {
         )}
       </div>
 
-      <SimulationPanel initial={latestSimulation} />
+      <div id="simulation"><SimulationPanel initial={latestSimulation} /></div>
     </AppShell>
   );
 }
