@@ -49,7 +49,7 @@ export async function exportAndUpload(
     return { error: err instanceof Error ? err.message : "Export generation failed" };
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const fileName = `${data.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${Date.now()}.${EXTENSION_BY_KIND[kind]}`;
   const storagePath = `${profile.id}/${fileName}`;
 
