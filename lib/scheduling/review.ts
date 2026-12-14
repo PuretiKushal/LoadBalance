@@ -23,7 +23,7 @@ export interface SimulationReview {
     day: string;
     time: string;
   }>;
-  workload: Array<{ faculty: string; before: number; after: number }>;
+  workload: Array<{ faculty: string; before: number; after: number; cap: number | null }>;
   exceptions: Array<{ faculty: string; extraHours: number }>;
 }
 
@@ -56,13 +56,14 @@ export async function getSimulationReview(simulationId: string): Promise<Simulat
   const facultyIds = ids(allEntries.map((e) => e.faculty_id));
   const slotIds = ids(allEntries.map((e) => e.time_slot_id));
 
-  const [{ data: sections }, { data: courses }, { data: faculty }, { data: slots }, { data: oldWork }, { data: newWork }] = await Promise.all([
+  const [{ data: sections }, { data: courses }, { data: faculty }, { data: slots }, { data: oldWork }, { data: newWork }, { data: limits }] = await Promise.all([
     supabase.from("sections").select("id, name").in("id", sectionIds),
     supabase.from("courses").select("id, code, name, required_hours").in("id", courseIds),
-    supabase.from("profiles").select("id, full_name").in("id", facultyIds),
+    supabase.from("profiles").select("id, full_name, designation").in("id", facultyIds),
     supabase.from("time_slots").select("id, day_of_week, start_time, end_time").in("id", slotIds),
     supabase.from("workload_entries").select("faculty_id, weekly_hours").eq("plan_version_id", simulation.base_version_id),
     supabase.from("workload_entries").select("faculty_id, weekly_hours").eq("plan_version_id", simulation.proposed_version_id),
+    supabase.from("workload_limits").select("designation, weekly_hours"),
   ]);
 
   const sectionMap = new Map((sections ?? []).map((x) => [x.id, x.name]));
