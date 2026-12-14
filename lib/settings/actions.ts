@@ -12,7 +12,7 @@ export async function updateFullName(formData: FormData) {
   if (!profile) return { error: "Not signed in" };
 
   const parsed = nameSchema.safeParse({ fullName: formData.get("fullName") });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
   const { error } = await supabase.from("profiles").update({ full_name: parsed.data.fullName }).eq("id", profile.id);
