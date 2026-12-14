@@ -109,17 +109,6 @@ export async function createLeaveRequest(formData: FormData) {
     });
   }
 
-  if (hod?.id) {
-    await notifyUser({
-      userId: hod.id,
-      eventType: "REQUEST_SUBMITTED",
-      subject: "A new faculty request needs review",
-      emailHtml: "<p>A faculty member submitted a new request. Open LoadBalance to review it.</p>",
-      whatsappText: "A new faculty request is waiting for your review in LoadBalance.",
-      payload: { requestId: request.id, requestType: parsed.data.type },
-    });
-  }
-
   revalidatePath("/my-leave");
   return { success: true, requestId: request.id };
 }
@@ -181,6 +170,17 @@ export async function createGenericRequest(formData: FormData) {
     entityId: request.id,
     after: { type: parsed.data.type },
   });
+
+  if (hod?.id) {
+    await notifyUser({
+      userId: hod.id,
+      eventType: "REQUEST_SUBMITTED",
+      subject: "A new faculty request needs review",
+      emailHtml: "<p>A faculty member submitted a new request. Open LoadBalance to review it.</p>",
+      whatsappText: "A new faculty request is waiting for your review in LoadBalance.",
+      payload: { requestId: request.id, requestType: parsed.data.type },
+    });
+  }
 
   revalidatePath("/my-leave");
   return { success: true, requestId: request.id };
