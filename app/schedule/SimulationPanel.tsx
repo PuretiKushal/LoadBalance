@@ -111,8 +111,8 @@ export function SimulationPanel({ initial }: { initial: SimulationSummary | null
               <h4 style={{ margin: "18px 0 8px" }}>Faculty workload comparison</h4>
               {review.workload.length === 0 ? <p style={{ color: "var(--paper-dim)", fontSize: ".85rem" }}>No workload totals are available for this proposal.</p> : (
                 <div style={{ overflowX: "auto" }}>
-                  <table><thead><tr><th>Faculty</th><th className="center">Before (hrs/wk)</th><th className="center">Proposed (hrs/wk)</th><th className="center">Difference</th></tr></thead>
-                    <tbody>{review.workload.map((item) => <tr key={item.faculty}><td>{item.faculty}</td><td className="center">{item.before.toFixed(1)}</td><td className="center">{item.after.toFixed(1)}</td><td className="center">{item.after - item.before > 0 ? "+" : ""}{(item.after - item.before).toFixed(1)}</td></tr>)}</tbody>
+                  <table><thead><tr><th>Faculty</th><th className="center">Before (hrs/wk)</th><th className="center">Proposed (hrs/wk)</th><th className="center">Weekly cap</th><th className="center">Difference</th></tr></thead>
+                    <tbody>{review.workload.map((item) => <tr key={item.faculty}><td>{item.faculty}</td><td className="center">{item.before.toFixed(1)}</td><td className="center">{item.after.toFixed(1)}</td><td className="center">{item.cap == null ? "—" : item.cap.toFixed(1)}</td><td className="center">{item.after - item.before > 0 ? "+" : ""}{(item.after - item.before).toFixed(1)}{item.cap != null && item.after > item.cap ? " · Over cap" : ""}</td></tr>)}</tbody>
                   </table>
                 </div>
               )}
