@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   }
   const { email, password, role } = parsed.data;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) {
     return NextResponse.json({ error: error?.message ?? "Sign in failed" }, { status: 401 });
