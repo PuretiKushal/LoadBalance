@@ -24,6 +24,11 @@ from exports.pptx_builder import build_pptx
 app = FastAPI(title="LoadBalance Optimizer")
 
 
+@app.api_route("/", methods=["GET", "HEAD"])
+def root_health():
+    return {"status": "ok", "service": "loadbalance-optimizer"}
+
+
 def require_optimizer_key(x_optimizer_key: str | None = Header(default=None)):
     expected = os.getenv("OPTIMIZER_API_KEY")
     if not expected:
