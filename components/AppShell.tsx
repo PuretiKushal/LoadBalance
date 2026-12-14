@@ -1,6 +1,6 @@
-import { BackgroundEffects, ThemeToggle } from "@/components/BackgroundEffects";
-import { Sidebar, type NavItem } from "@/components/Sidebar";
+import { type NavItem } from "@/components/Sidebar";
 import { NotificationBell } from "@/components/NotificationBell";
+import { AppShellFrame } from "@/components/AppShellFrame";
 
 const HOD_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "▦" },
@@ -43,21 +43,12 @@ export function AppShell({
   }));
 
   return (
-    <>
-      <BackgroundEffects />
-      <nav className="topnav">
-        <div className="logo">
-          Load<span>Balance</span>
-        </div>
-        <div className="nav-right">
-          <NotificationBell />
-          <ThemeToggle />
-        </div>
-      </nav>
-      <div id="appShell">
-        <Sidebar items={items} fullName={fullName} roleLabel={role === "faculty" ? "Faculty" : "HOD"} />
-        <main className="main">{children}</main>
-      </div>
-    </>
-  );
-}
+    <AppShellFrame
+      items={items}
+      fullName={fullName}
+      roleLabel={role === "faculty" ? "Faculty" : "HOD"}
+      headerActions={<NotificationBell />}
+    >
+      {children}
+    </AppShellFrame>
+  );}
