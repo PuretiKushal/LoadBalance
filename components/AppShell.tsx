@@ -1,5 +1,6 @@
 import { BackgroundEffects, ThemeToggle } from "@/components/BackgroundEffects";
 import { Sidebar, type NavItem } from "@/components/Sidebar";
+import { NotificationBell } from "@/components/NotificationBell";
 
 const HOD_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "▦" },
@@ -49,6 +50,7 @@ export function AppShell({
           Load<span>Balance</span>
         </div>
         <div className="nav-right">
+          <NotificationBell />
           <ThemeToggle />
         </div>
       </nav>
