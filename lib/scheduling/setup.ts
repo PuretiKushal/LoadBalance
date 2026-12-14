@@ -513,10 +513,12 @@ export async function importTimetableRows(input: unknown) {
   parsed.data.forEach((row, index) => {
     const line = index + 2;
     const section = resolveOne(sectionIndex, row.section, "section", line);
-    const course = resolveOne(courseIndex, row.course, "course code", line)
-      ?? resolveOne(courseNameIndex, row.course, "course", line);
-    const member = resolveOne(facultyIndex, row.faculty, "faculty name", line)
-      ?? resolveOne(emailIndex, row.faculty, "faculty email", line);
+    const courseMatches = courseIndex.get(normalizeImportValue(row.course)) ?? courseNameIndex.get(normalizeImportValue(row.course)) ?? [];
+    const course = courseMatches.length === 1 ? courseMatches[0] : null;
+    if (!course) issues.push(`Row ${line}: ${courseMatches.length === 0 ? "Unknown" : "Ambiguous"} course "${row.course}" (use its code or exact name)`);
+    const facultyMatches = facultyIndex.get(normalizeImportValue(row.faculty)) ?? emailIndex.get(normalizeImportValue(row.faculty)) ?? [];
+    const member = facultyMatches.length === 1 ? facultyMatches[0] : null;
+    if (!member) issues.push(`Row ${line}: ${facultyMatches.length === 0 ? "Unknown" : "Ambiguous"} faculty "${row.faculty}" (use their name or email)`);
     const day = parseImportDay(row.day);
     const start = normalizeImportTime(row.startTime);
     const end = normalizeImportTime(row.endTime);
@@ -524,6 +526,7 @@ export async function importTimetableRows(input: unknown) {
     if (!start || !end || start >= end) issues.push(`Row ${line}: Invalid time range "${row.startTime}–${row.endTime}"`);
     const slot = day && start && end ? slotIndex.get(`${day}|${start.slice(0, 5)}|${end.slice(0, 5)}`) : null;
     if (day && start && end && !slot) issues.push(`Row ${line}: No matching department time slot for ${row.day} ${row.startTime}–${row.endTime}`);
+    if (slot?.slot_type === "break") issues.push(`Row ${line}: ${row.day} ${row.startTime}–${row.endTime} is marked as a break, not a teaching period`);
     let roomId: string | null = null;
     if (row.room) {
       const room = resolveOne(roomIndex, row.room, "room", line);
