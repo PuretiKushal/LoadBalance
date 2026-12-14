@@ -459,7 +459,7 @@ function normalizeImportTime(value: string): string | null {
  * published version is never modified. Names/codes are resolved only inside
  * the caller's department; ambiguous and conflicting rows are rejected.
  */
-export async function importTimetableRows(input: unknown) {
+export async function importTimetableRows(input: unknown, dryRun = false) {
   const auth = await requireHodDepartment();
   if (!auth.ok) return { error: auth.error };
 
@@ -552,6 +552,8 @@ export async function importTimetableRows(input: unknown) {
 
   if (issues.length) return { error: `Import blocked by ${issues.length} issue(s):\\n${issues.slice(0, 30).join("\\n")}${issues.length > 30 ? "\\n…and more. Fix the source file and try again." : ""}` };
   if (resolved.length !== parsed.data.length) return { error: "Some rows could not be resolved. Nothing was imported." };
+
+  if (dryRun) return { success: true as const, count: resolved.length, versionNumber: null };
 
   const versionNumber = (latest?.version_number ?? 0) + 1;
   const { data: version, error: versionError } = await supabase.from("plan_versions").insert({
