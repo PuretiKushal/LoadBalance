@@ -26,7 +26,15 @@ export async function POST() {
   try {
     await seedDemoWorkspace(auth.user.id, profile.email ?? auth.user.email ?? "demo@example.com", true);
     return NextResponse.json({ success: true, redirectTo: "/dashboard" });
-  } catch {
-    return NextResponse.json({ error: "The old demo was cleared, but its sample data couldn't be rebuilt. Please start a new demo session." }, { status: 500 });
+  } catch (error) {
+    // seedDemoWorkspace rolls back its partial tenant. The signed-in owner is
+    // detached by that rollback, so the UI must not continue into a broken
+    // dashboard; ask the visitor to start a fresh isolated session.
+    console.error("Demo reset rebuild failed:", error);
+    await supabase.auth.signOut();
+    return NextResponse.json(
+      { error: "Your previous demo was safely cleared, but the sample workspace could not be rebuilt. Please start a new demo session." },
+      { status: 503 }
+    );
   }
 }
