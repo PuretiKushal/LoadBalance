@@ -50,7 +50,7 @@ export async function createLeaveRequest(formData: FormData) {
   const { startDate, endDate, mandatory, reason } = parsed.data;
   if (!profile.department_id) return { error: "Your account isn't linked to a department yet" };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: hod } = await supabase
     .from("profiles")
     .select("full_name")
@@ -124,7 +124,7 @@ export async function createGenericRequest(formData: FormData) {
   if (!parsed.success) return { error: parsed.error.errors[0].message };
   if (!profile.department_id) return { error: "Your account isn't linked to a department yet" };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: hod } = await supabase
     .from("profiles")
     .select("full_name")
@@ -173,7 +173,7 @@ export async function regenerateRequestText(requestId: string) {
   const profile = await getCurrentProfile();
   if (!profile) return { error: "Not signed in" };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: request, error: fetchError } = await supabase
     .from("requests")
     .select("id, type, status, requester_id")
@@ -239,7 +239,7 @@ export async function updateRequestBody(requestId: string, formData: FormData) {
   const parsed = editBodySchema.safeParse({ body: formData.get("body") });
   if (!parsed.success) return { error: parsed.error.errors[0].message };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: request, error: fetchError } = await supabase
     .from("requests")
     .select("requester_id, status")
@@ -272,7 +272,7 @@ export async function reviewRequest(requestId: string, decision: "approved" | "r
     return { error: "Only an HOD can review requests" };
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: request, error: fetchError } = await supabase
     .from("requests")
     .select("id, status, requester_id")
@@ -325,7 +325,7 @@ export interface RequestWithLeave {
 }
 
 export async function listMyRequests(facultyId: string): Promise<RequestWithLeave[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: requests, error } = await supabase
     .from("requests")
     .select("*")
@@ -343,7 +343,7 @@ export async function listMyRequests(facultyId: string): Promise<RequestWithLeav
 }
 
 export async function listDepartmentRequests(departmentId: string): Promise<RequestWithLeave[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   // RLS already restricts requests to the caller's own department for
   // non-HOD roles and to the HOD's department for HOD — this department_id
   // filter is applied via a subquery on profiles rather than an unsafe
