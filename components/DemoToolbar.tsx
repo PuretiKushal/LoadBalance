@@ -55,6 +55,7 @@ export function DemoToolbar({ initialRole }: { initialRole: DemoRole }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
       <span className="pill" style={{ background: "var(--teal-dim)", color: "var(--teal)" }}>DEMO</span>
+      <a href="/demo/guide" style={{ fontSize: ".75rem", color: "var(--teal)", textDecoration: "none" }}>Guide</a>
       <label htmlFor="demo-role" style={{ fontSize: ".72rem", color: "var(--paper-dim)" }}>View as</label>
       <select
         id="demo-role"
