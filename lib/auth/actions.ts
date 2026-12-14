@@ -30,7 +30,7 @@ export async function registerHod(formData: FormData) {
   }
   const { fullName, departmentName, email, password } = parsed.data;
 
-  const supabase = createClient();
+  const supabase = await createClient();
 
   // 1. Create the auth user.
   const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -104,7 +104,7 @@ async function login(formData: FormData, expectedRole: "hod" | "faculty"): Promi
     return { error: "Enter a valid email and password" };
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error || !data.user) {
     return { error: error?.message ?? "Sign in failed" };
@@ -173,7 +173,7 @@ export async function registerFaculty(formData: FormData) {
     return { error: "That access code wasn't recognized — check with your HOD and try again." };
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.signUp({ email, password });
   if (authError || !authData.user) {
     return { error: authError?.message ?? "Could not create account" };
@@ -195,7 +195,7 @@ export async function registerFaculty(formData: FormData) {
 }
 
 export async function signOut() {
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
 }
