@@ -63,6 +63,7 @@ export async function AppShell({
           Load<span>Balance</span>
         </div>
         <div className="nav-right">
+          {demoRole && <DemoToolbar initialRole={demoRole} />}
           <NotificationBell />
           <ThemeToggle />
         </div>
