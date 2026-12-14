@@ -222,21 +222,27 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
     "Create demo proposal"
   );
 
-  let movedFromOverloadedFaculty = false;
+  // Move two teaching periods from the overloaded assistant professor to
+  // the associate professor. This takes their combined teaching + service
+  // workload from 22/14 hours to 20/16, bringing both to their caps.
+  let movedAssignments = 0;
   const proposedEntries = baseEntries.map((entry: Record<string, string>) => {
-    const shouldReassign = !movedFromOverloadedFaculty && entry.faculty_id === facultyIds[1];
-    if (shouldReassign) movedFromOverloadedFaculty = true;
+    const shouldReassign = movedAssignments < 2 && entry.faculty_id === facultyIds[1];
+    if (shouldReassign) movedAssignments++;
     return {
       ...entry,
       plan_version_id: proposedVersion.id,
       faculty_id: shouldReassign ? facultyIds[2] : entry.faculty_id,
     };
   });
+  if (movedAssignments !== 2) {
+    throw new Error("Build proposed timetable: expected two assignments to rebalance workload");
+  }
   unwrap(await admin.from("timetable_entries").insert(proposedEntries).select("id"), "Create proposed timetable");
   const proposedWorkloadBreakdown = [
     [{ type: "teaching", hours: 10 }, { type: "coordination", hours: 3 }, { type: "mentoring", hours: 3 }],
-    [{ type: "teaching", hours: 9 }, { type: "lab", hours: 4 }, { type: "mentoring", hours: 8 }],
-    [{ type: "teaching", hours: 11 }, { type: "mentoring", hours: 4 }],
+    [{ type: "teaching", hours: 8 }, { type: "lab", hours: 4 }, { type: "mentoring", hours: 8 }],
+    [{ type: "teaching", hours: 12 }, { type: "mentoring", hours: 4 }],
     [{ type: "teaching", hours: 10 }],
   ];
   unwrap(
