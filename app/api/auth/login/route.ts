@@ -5,7 +5,6 @@ import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 const bodySchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
-  role: z.enum(["hod", "faculty"]),
 });
 
 // A Route Handler instead of a Server Action, deliberately. We proved
@@ -21,7 +20,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Enter a valid email and password" }, { status: 400 });
   }
-  const { email, password, role } = parsed.data;
+  const { email, password } = parsed.data;
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -44,16 +43,16 @@ export async function POST(request: Request) {
     );
   }
 
-  if (profile?.role !== role && !(role === "hod" && profile?.role === "admin")) {
+  if (profile?.role !== "hod" && profile?.role !== "faculty" && profile?.role !== "admin") {
     await supabase.auth.signOut();
     return NextResponse.json(
-      { error: `That account isn't registered as ${role === "hod" ? "an HOD" : "a faculty member"}.` },
+      { error: "This account doesn't have an active LoadBalance role. Contact your department administrator." },
       { status: 403 }
     );
   }
 
   return NextResponse.json({
     success: true,
-    redirectTo: role === "hod" ? "/dashboard" : "/my-schedule",
+    redirectTo: profile.role === "faculty" ? "/my-schedule" : "/dashboard",
   });
 }
