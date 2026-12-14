@@ -165,12 +165,15 @@ export async function registerFaculty(formData: FormData) {
   const admin = createServiceRoleClient();
   const { data: department, error: lookupError } = await admin
     .from("departments")
-    .select("id, name")
+    .select("id, name, is_demo")
     .eq("access_code", accessCode.trim().toUpperCase())
     .single();
 
   if (lookupError || !department) {
     return { error: "That access code wasn't recognized — check with your HOD and try again." };
+  }
+  if (department.is_demo) {
+    return { error: "Demo workspaces are temporary and cannot accept permanent faculty registrations." };
   }
 
   const supabase = await createClient();
