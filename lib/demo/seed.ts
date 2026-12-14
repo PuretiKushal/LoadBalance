@@ -66,6 +66,7 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
       }),
       "Create demo faculty account"
     );
+    if (!created.user) throw new Error("Create demo faculty account: no user returned");
     facultyIds.push(created.user.id);
     unwrap(
       await admin.from("profiles").insert({
@@ -212,7 +213,7 @@ export async function seedDemoWorkspace(ownerId: string, ownerEmail: string, exi
   const proposedEntries = baseEntries.map((entry: Record<string, string>, index: number) => ({
     ...entry,
     plan_version_id: proposedVersion.id,
-    faculty_id: index === 0 ? facultyIds[2] : entry.faculty_id,
+    faculty_id: index === 0 ? facultyIds[3] : entry.faculty_id,
   }));
   unwrap(await admin.from("timetable_entries").insert(proposedEntries).select("id"), "Create proposed timetable");
   unwrap(
