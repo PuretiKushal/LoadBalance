@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/types/database";
 
 export async function getCurrentProfile() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
