@@ -8,6 +8,7 @@ END
 $$;
 
 CREATE SCHEMA auth;
+CREATE SCHEMA private;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 
 CREATE OR REPLACE FUNCTION auth.uid()
