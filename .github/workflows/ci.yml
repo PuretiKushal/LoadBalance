@@ -87,7 +87,7 @@ jobs:
             -f supabase/migrations/20261214132431_optimize_rls_auth_initplan.sql \
             -f supabase/migrations/20261214140115_consolidate_overlapping_rls_policies.sql \
             -f supabase/migrations/20261214150000_notification_read_tracking.sql \
-            -f supabase/migrations/20261215130000_atomic_simulation_decisions.sql \
+            -f supabase/migrations/20261215162934_atomic_simulation_decisions.sql \
             -f supabase/tests/decide_simulation.integration.sql
       - name: Verify concurrent decisions are serialized atomically
         env:
