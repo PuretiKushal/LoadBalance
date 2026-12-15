@@ -86,3 +86,7 @@ jobs:
             -f supabase/migrations/0005_private_rls_helpers_and_fk_indexes.sql \
             -f supabase/migrations/20261215130000_atomic_simulation_decisions.sql \
             -f supabase/tests/decide_simulation.integration.sql
+      - name: Verify concurrent decisions are serialized atomically
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loadbalance_test
+        run: bash supabase/tests/test_decision_concurrency.sh
