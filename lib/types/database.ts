@@ -416,7 +416,12 @@ export interface Database {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      decide_simulation: {
+        Args: { p_simulation_id: string; p_decision: string };
+        Returns: string;
+      };
+    };
     Enums: {
       user_role: UserRole;
       designation: Designation;
