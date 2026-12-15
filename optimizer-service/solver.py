@@ -242,7 +242,13 @@ def solve(req: OptimizeRequest, time_limit_seconds: float = 10.0) -> OptimizeRes
     status = solver.Solve(model)
 
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return OptimizeResult("infeasible", [], 0, {}, {})
+        if status == cp_model.INFEASIBLE:
+            result_status = "infeasible"
+        elif status == cp_model.MODEL_INVALID:
+            result_status = "model_invalid"
+        else:
+            result_status = "unknown"
+        return OptimizeResult(result_status, [], 0, {}, {})
 
     assignments = []
     faculty_hours: dict[str, float] = {fid: 0.0 for fid in faculty_ids}
