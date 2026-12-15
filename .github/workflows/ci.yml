@@ -77,12 +77,12 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loadbalance_test
         run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \\
-            -f supabase/tests/decision_bootstrap.sql \\
-            -f supabase/migrations/0001_init.sql \\
-            -f supabase/migrations/0002_rls.sql \\
-            -f supabase/tests/decision_seed.sql \\
-            -f supabase/migrations/0004_security_and_department_scoping.sql \\
-            -f supabase/migrations/0005_private_rls_helpers_and_fk_indexes.sql \\
-            -f supabase/migrations/20261215130000_atomic_simulation_decisions.sql \\
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f supabase/tests/decision_bootstrap.sql \
+            -f supabase/migrations/0001_init.sql \
+            -f supabase/migrations/0002_rls.sql \
+            -f supabase/tests/decision_seed.sql \
+            -f supabase/migrations/0004_security_and_department_scoping.sql \
+            -f supabase/migrations/0005_private_rls_helpers_and_fk_indexes.sql \
+            -f supabase/migrations/20261215130000_atomic_simulation_decisions.sql \
             -f supabase/tests/decide_simulation.integration.sql
