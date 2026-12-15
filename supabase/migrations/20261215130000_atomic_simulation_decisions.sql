@@ -29,7 +29,6 @@ declare
   v_base_version_id uuid;
   v_proposed_version_id uuid;
   v_request_id uuid;
-  v_proposal_department_id uuid;
   v_proposal_status public.plan_status;
   v_proposal_base_version_id uuid;
   v_current_base_version_id uuid;
@@ -67,7 +66,6 @@ begin
     s.base_version_id,
     s.proposed_version_id,
     s.request_id,
-    pv.department_id,
     pv.status,
     pv.based_on_version_id
   into
@@ -75,7 +73,6 @@ begin
     v_base_version_id,
     v_proposed_version_id,
     v_request_id,
-    v_proposal_department_id,
     v_proposal_status,
     v_proposal_base_version_id
   from public.simulations s
