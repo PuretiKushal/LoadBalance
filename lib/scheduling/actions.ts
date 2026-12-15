@@ -520,6 +520,7 @@ export async function rejectSimulation(simulationId: string) {
     .eq("id", simulationId)
     .single();
   if (fetchError || !simulation || !simulation.proposed_version_id) return { error: "Simulation not found" };
+  const proposedVersionId = simulation.proposed_version_id;
   if (!isSimulationAwaitingDecision(simulation.status)) {
     return { error: "This simulation is no longer awaiting a decision" };
   }
@@ -585,7 +586,7 @@ export async function getLatestSimulation(departmentId: string): Promise<Simulat
   if (!simulation) return null;
 
   const { data: proposedVersion } = simulation.proposed_version_id
-    ? await supabase.from("plan_versions").select("version_number, status").eq("id", proposedVersionId).single()
+    ? await supabase.from("plan_versions").select("version_number, status").eq("id", simulation.proposed_version_id).single()
     : { data: null };
 
   return {
