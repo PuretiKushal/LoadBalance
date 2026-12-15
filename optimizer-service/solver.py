@@ -69,14 +69,85 @@ class SessionAssignment:
 
 @dataclass
 class OptimizeResult:
-    status: str  # "optimal" | "feasible" | "infeasible"
+    status: str  # "optimal" | "feasible" | "infeasible" | "unknown" | "model_invalid"
     assignments: list[SessionAssignment]
     changes_count: int
     faculty_hours: dict[str, float]
     exceptions: dict[str, float]  # faculty_id -> extra hours over their cap, only when allow_cap_exception
 
 
+def _validate_request(req: OptimizeRequest, time_limit_seconds: float) -> None:
+    """Reject malformed input instead of silently weakening hard constraints."""
+    import math
+
+    if not math.isfinite(time_limit_seconds) or time_limit_seconds <= 0:
+        raise ValueError("time_limit_seconds must be a finite positive number")
+    if not req.time_slot_ids or any(not slot for slot in req.time_slot_ids):
+        raise ValueError("At least one non-empty time slot ID is required")
+    if len(req.time_slot_ids) != len(set(req.time_slot_ids)):
+        raise ValueError("time_slot_ids must be unique")
+    if not req.requirements:
+        raise ValueError("At least one course requirement is required")
+
+    requirement_keys = set()
+    faculty_ids = set()
+    for r in req.requirements:
+        key = (r.section_id, r.course_id)
+        if not r.section_id or not r.course_id or key in requirement_keys:
+            raise ValueError("Requirement section/course pairs must be non-empty and unique")
+        requirement_keys.add(key)
+        if not isinstance(r.sessions_per_week, int) or r.sessions_per_week <= 0:
+            raise ValueError(f"{r.section_id}/{r.course_id}: sessions_per_week must be a positive integer")
+        if not math.isfinite(r.hours_per_session) or r.hours_per_session <= 0:
+            raise ValueError(f"{r.section_id}/{r.course_id}: hours_per_session must be finite and positive")
+        # The database and UI express timetable durations in minutes. Reject
+        # sub-minute precision rather than silently rounding it in CP-SAT.
+        minutes = r.hours_per_session * 60
+        if abs(minutes - round(minutes)) > 1e-7:
+            raise ValueError(f"{r.section_id}/{r.course_id}: hours_per_session must use whole-minute precision")
+        if not r.qualified_faculty_ids or any(not fid for fid in r.qualified_faculty_ids):
+            raise ValueError(f"{r.section_id}/{r.course_id}: at least one qualified faculty ID is required")
+        if len(r.qualified_faculty_ids) != len(set(r.qualified_faculty_ids)):
+            raise ValueError(f"{r.section_id}/{r.course_id}: qualified faculty IDs must be unique")
+        faculty_ids.update(r.qualified_faculty_ids)
+        if r.sessions_per_week > len(req.time_slot_ids):
+            raise ValueError(f"{r.section_id}/{r.course_id}: sessions exceed available time slots")
+
+    limits = {}
+    for limit in req.faculty_limits:
+        if not limit.faculty_id or limit.faculty_id in limits:
+            raise ValueError("Faculty limits must have unique, non-empty faculty IDs")
+        if not math.isfinite(limit.weekly_hours_cap) or limit.weekly_hours_cap <= 0:
+            raise ValueError(f"{limit.faculty_id}: weekly_hours_cap must be finite and positive")
+        limits[limit.faculty_id] = limit.weekly_hours_cap
+
+    missing = faculty_ids - limits.keys()
+    if missing:
+        raise ValueError("Missing workload limits for qualified faculty: " + ", ".join(sorted(missing)))
+
+    assignment_keys = set()
+    valid_requirement_faculty = {
+        (r.section_id, r.course_id, fid)
+        for r in req.requirements for fid in r.qualified_faculty_ids
+    }
+    for a in req.current_assignments:
+        key = (a.section_id, a.course_id, a.time_slot_id)
+        if key in assignment_keys:
+            raise ValueError("current_assignments contains duplicate section/course/time-slot entries")
+        assignment_keys.add(key)
+        if a.time_slot_id not in req.time_slot_ids:
+            raise ValueError(f"Current assignment references unknown time slot: {a.time_slot_id}")
+        if (a.section_id, a.course_id, a.faculty_id) not in valid_requirement_faculty:
+            raise ValueError("Current assignment references an unknown requirement or unqualified faculty member")
+
+    for faculty_id, unavailable_slots in req.unavailable.items():
+        unknown_slots = set(unavailable_slots) - set(req.time_slot_ids)
+        if unknown_slots:
+            raise ValueError(f"{faculty_id}: unavailable list contains unknown time slots")
+
+
 def solve(req: OptimizeRequest, time_limit_seconds: float = 10.0) -> OptimizeResult:
+    _validate_request(req, time_limit_seconds)
     model = cp_model.CpModel()
 
     # x[(section, course, slot, faculty)] = 1 if that session is scheduled there
@@ -141,10 +212,10 @@ def solve(req: OptimizeRequest, time_limit_seconds: float = 10.0) -> OptimizeRes
                 weighted_terms.append((v, int(round(hrs * 2))))
 
         total_scaled = sum(v * coef for v, coef in weighted_terms) if weighted_terms else 0
-        cap_scaled = int(round(cap_by_faculty.get(faculty_id, 999) * 2))
+        cap_scaled = int(round(cap_by_faculty[faculty_id] * 60))
 
         if req.allow_cap_exception:
-            overflow = model.NewIntVar(0, 10_000, f"overflow_{faculty_id}")
+            overflow = model.NewIntVar(0, 10_000_000, f"overflow_{faculty_id}")
             model.Add(total_scaled - cap_scaled <= overflow)
             overflow_vars[faculty_id] = overflow
         else:
@@ -188,7 +259,7 @@ def solve(req: OptimizeRequest, time_limit_seconds: float = 10.0) -> OptimizeRes
     exceptions = {}
     if req.allow_cap_exception:
         for faculty_id, overflow_var in overflow_vars.items():
-            overflow_value = solver.Value(overflow_var) / 2.0
+            overflow_value = solver.Value(overflow_var) / 60.0
             if overflow_value > 0:
                 exceptions[faculty_id] = overflow_value
 
