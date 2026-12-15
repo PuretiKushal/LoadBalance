@@ -198,9 +198,73 @@ def test_mandatory_leave_forces_exception():
     print(f"  PASS — exception mechanism correctly fired: +{result.exceptions['f-sandeep']}h flagged for HOD approval")
 
 
+def test_missing_faculty_limit_is_rejected():
+    req = make_base_scenario()
+    req.faculty_limits = [limit for limit in req.faculty_limits if limit.faculty_id != "f-meera"]
+    try:
+        solve(req)
+    except ValueError as exc:
+        assert "Missing workload limits" in str(exc)
+    else:
+        raise AssertionError("missing faculty workload limit should be rejected")
+
+
+def test_minute_precision_is_preserved():
+    req = OptimizeRequest(
+        time_slot_ids=["mon-1"],
+        requirements=[CourseRequirement("sec-A", "seminar", 1, 0.25, ["f-amy"])],
+        faculty_limits=[FacultyLimit("f-amy", 0.25)],
+    )
+    result = solve(req)
+    assert result.status in ("optimal", "feasible")
+    assert result.faculty_hours["f-amy"] == 0.25
+
+    req.faculty_limits = [FacultyLimit("f-amy", 0.2)]
+    result = solve(req)
+    assert result.status == "infeasible"
+
+
+def test_duplicate_and_invalid_inputs_are_rejected():
+    req = make_base_scenario()
+    req.time_slot_ids.append(req.time_slot_ids[0])
+    try:
+        solve(req)
+    except ValueError as exc:
+        assert "time_slot_ids must be unique" in str(exc)
+    else:
+        raise AssertionError("duplicate time slots should be rejected")
+
+    req = make_base_scenario()
+    req.requirements.append(req.requirements[0])
+    try:
+        solve(req)
+    except ValueError as exc:
+        assert "must be non-empty and unique" in str(exc)
+    else:
+        raise AssertionError("duplicate course requirements should be rejected")
+
+
+def test_subminute_duration_is_rejected():
+    req = OptimizeRequest(
+        time_slot_ids=["mon-1"],
+        requirements=[CourseRequirement("sec-A", "lab", 1, 0.001, ["f-amy"])],
+        faculty_limits=[FacultyLimit("f-amy", 10)],
+    )
+    try:
+        solve(req)
+    except ValueError as exc:
+        assert "whole-minute precision" in str(exc)
+    else:
+        raise AssertionError("sub-minute durations should be rejected")
+
+
 if __name__ == "__main__":
     test_normal_scheduling()
     test_reoptimize_minimizes_changes()
     test_mandatory_leave_exception()
     test_mandatory_leave_forces_exception()
+    test_missing_faculty_limit_is_rejected()
+    test_minute_precision_is_preserved()
+    test_duplicate_and_invalid_inputs_are_rejected()
+    test_subminute_duration_is_rejected()
     print("\nAll optimizer tests passed.")

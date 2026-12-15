@@ -40,8 +40,8 @@ export function LandingPage() {
             <a className="btn-primary" href="/register">
               See it balance →
             </a>
-            <a className="btn-ghost" href="#how">
-              How it works
+            <a className="btn-ghost" href="/demo">
+              Explore interactive demo →
             </a>
           </div>
           <p className="hint">move your cursor over the chart — drag the line to set a workload cap</p>
@@ -150,6 +150,9 @@ export function LandingPage() {
         <div className="cta-row" style={{ justifyContent: "center", marginTop: "2rem" }}>
           <a className="btn-primary" href="/register">
             Try LoadBalance →
+          </a>
+          <a className="btn-ghost" href="/demo">
+            Explore interactive demo →
           </a>
         </div>
       </section>

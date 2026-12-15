@@ -30,6 +30,7 @@ jobs:
           }
           NODE
       - run: npm run typecheck
+      - run: npm run test:scheduling
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
@@ -49,3 +50,46 @@ jobs:
         working-directory: optimizer-service
       - run: python test_solver.py && python test_exports.py && python test_api_auth.py
         working-directory: optimizer-service
+
+  database-decisions:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loadbalance_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loadbalance_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply schema and atomic decision migrations to isolated PostgreSQL
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loadbalance_test
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f supabase/tests/decision_bootstrap.sql \
+            -f supabase/migrations/0001_init.sql \
+            -f supabase/migrations/0002_rls.sql \
+            -f supabase/tests/decision_seed.sql \
+            -f supabase/migrations/0004_security_and_department_scoping.sql \
+            -f supabase/migrations/0005_private_rls_helpers_and_fk_indexes.sql \
+            -f supabase/migrations/20261214132431_optimize_rls_auth_initplan.sql \
+            -f supabase/migrations/20261214140115_consolidate_overlapping_rls_policies.sql \
+            -f supabase/migrations/20261214150000_notification_read_tracking.sql \
+            -f supabase/migrations/20261215162934_atomic_simulation_decisions.sql \
+            -f supabase/tests/decide_simulation.integration.sql
+      - name: Verify concurrent decisions are serialized atomically
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/loadbalance_test
+        run: bash supabase/tests/test_decision_concurrency.sh

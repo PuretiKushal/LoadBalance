@@ -74,6 +74,12 @@ async function getOrCreateBaseVersion(departmentId: string) {
   return created;
 }
 
+async function discardIncompleteProposal(supabase: Awaited<ReturnType<typeof createClient>>, versionId: string) {
+  // Child timetable/workload rows cascade with the version. Only remove a
+  // version that is still a proposal, never a published plan.
+  await supabase.from("plan_versions").delete().eq("id", versionId).eq("status", "proposed");
+}
+
 async function gatherOptimizerInputs(departmentId: string) {
   const supabase = await createClient();
   const [{ data: courses }, { data: timeSlots }, { data: qualifications }, { data: facultyProfiles }, { data: limits }] =
@@ -110,12 +116,26 @@ async function gatherOptimizerInputs(departmentId: string) {
         qualified_faculty_ids: [],
       });
     }
-    requirementMap.get(key)!.qualified_faculty_ids.push(q.faculty_id);
+    const qualifiedIds = requirementMap.get(key)!.qualified_faculty_ids;
+    if (!qualifiedIds.includes(q.faculty_id)) qualifiedIds.push(q.faculty_id);
   }
 
-  const faculty_limits = (facultyProfiles ?? [])
-    .filter((f) => f.designation)
-    .map((f) => ({ faculty_id: f.id, weekly_hours_cap: limitByDesignation.get(f.designation!) ?? 999 }));
+  const qualifiedFacultyIds = new Set(
+    [...requirementMap.values()].flatMap((requirement) => requirement.qualified_faculty_ids)
+  );
+  const facultyById = new Map((facultyProfiles ?? []).map((faculty) => [faculty.id, faculty]));
+  const faculty_limits = [];
+  for (const facultyId of qualifiedFacultyIds) {
+    const faculty = facultyById.get(facultyId);
+    if (!faculty?.designation) {
+      return { error: `Set a designation for qualified faculty member ${facultyId} before running a simulation` as const };
+    }
+    const weeklyHoursCap = limitByDesignation.get(faculty.designation);
+    if (weeklyHoursCap == null) {
+      return { error: `Configure a weekly workload limit for the ${faculty.designation} designation before running a simulation` as const };
+    }
+    faculty_limits.push({ faculty_id: facultyId, weekly_hours_cap: weeklyHoursCap });
+  }
 
   return { ok: true as const, courseById, timeSlots, requirementMap, faculty_limits };
 }
@@ -131,10 +151,11 @@ export async function runSimulation() {
 
   const supabase = await createClient();
   const baseVersion = await getOrCreateBaseVersion(departmentId);
-  const { data: existingEntries } = await supabase
+  const { data: existingEntries, error: existingEntriesError } = await supabase
     .from("timetable_entries")
     .select("section_id, course_id, time_slot_id, faculty_id")
     .eq("plan_version_id", baseVersion.id);
+  if (existingEntriesError) return { error: "Could not load the current timetable: " + existingEntriesError.message };
 
   const optimizeResult = await callOptimizer({
     time_slot_ids: timeSlots.map((s) => s.id),
@@ -145,11 +166,16 @@ export async function runSimulation() {
     allow_cap_exception: false,
   });
 
-  if (optimizeResult.status === "infeasible") {
+  if (optimizeResult.status !== "optimal" && optimizeResult.status !== "feasible") {
     return {
-      error:
-        "No feasible schedule exists with the current setup — likely too few qualified faculty for the required sessions, or not enough time slots. Try adding more time slots or faculty qualifications.",
+      error: optimizeResult.status === "infeasible"
+        ? "No feasible schedule exists with the current setup — likely too few qualified faculty for the required sessions, or not enough time slots. Try adding more time slots or faculty qualifications."
+        : "The optimizer could not complete this request. No timetable proposal was created; please retry or simplify the scheduling inputs.",
     };
+  }
+
+  if (optimizeResult.assignments.length === 0) {
+    return { error: "The optimizer returned an empty timetable. No proposal was created; check the course requirements and available slots." };
   }
 
   const { data: newVersion, error: versionError } = await supabase
@@ -174,7 +200,10 @@ export async function runSimulation() {
         time_slot_id: a.time_slot_id,
       }))
     );
-    if (entriesError) return { error: entriesError.message };
+    if (entriesError) {
+      await discardIncompleteProposal(supabase, newVersion.id);
+      return { error: "Could not save the proposed timetable: " + entriesError.message };
+    }
 
     const { error: workloadError } = await supabase.from("workload_entries").insert(
       optimizeResult.assignments.map((a) => ({
@@ -184,7 +213,10 @@ export async function runSimulation() {
         weekly_hours: courseById.get(a.course_id)?.required_hours ?? 0,
       }))
     );
-    if (workloadError) return { error: workloadError.message };
+    if (workloadError) {
+      await discardIncompleteProposal(supabase, newVersion.id);
+      return { error: "Could not save proposed workload totals: " + workloadError.message };
+    }
   }
 
   const hasExceptions = Object.keys(optimizeResult.exceptions).length > 0;
@@ -199,7 +231,10 @@ export async function runSimulation() {
     })
     .select()
     .single();
-  if (simError || !simulation) return { error: simError?.message ?? "Could not record simulation" };
+  if (simError || !simulation) {
+    await discardIncompleteProposal(supabase, newVersion.id);
+    return { error: simError?.message ?? "Could not record simulation" };
+  }
 
   const admin = createServiceRoleClient();
   await admin.from("audit_logs").insert({
@@ -229,8 +264,11 @@ export async function runLeaveOptimization(requestId: string) {
   const { profile, departmentId } = auth;
 
   const supabase = await createClient();
-  const { data: request } = await supabase.from("requests").select("requester_id, type").eq("id", requestId).single();
+  const { data: request } = await supabase.from("requests").select("requester_id, type, status").eq("id", requestId).single();
   if (!request || request.type !== "leave") return { error: "This isn't a leave request" };
+  if (request.status !== "pending" && request.status !== "analyzed") {
+    return { error: "This leave request has already been simulated or processed" };
+  }
 
   const { data: leave } = await supabase.from("leave_requests").select("*").eq("request_id", requestId).single();
   if (!leave) return { error: "Leave details not found" };
@@ -243,10 +281,11 @@ export async function runLeaveOptimization(requestId: string) {
   const unavailableSlotIds = timeSlots.filter((s) => affectedDays.has(s.day_of_week)).map((s) => s.id);
 
   const baseVersion = await getOrCreateBaseVersion(departmentId);
-  const { data: existingEntries } = await supabase
+  const { data: existingEntries, error: existingEntriesError } = await supabase
     .from("timetable_entries")
     .select("section_id, course_id, time_slot_id, faculty_id")
     .eq("plan_version_id", baseVersion.id);
+  if (existingEntriesError) return { error: "Could not load the current timetable: " + existingEntriesError.message };
 
   const optimizeResult = await callOptimizer({
     time_slot_ids: timeSlots.map((s) => s.id),
@@ -257,11 +296,16 @@ export async function runLeaveOptimization(requestId: string) {
     allow_cap_exception: true,
   });
 
-  if (optimizeResult.status === "infeasible") {
+  if (optimizeResult.status !== "optimal" && optimizeResult.status !== "feasible") {
     return {
-      error:
-        "No reassignment exists even allowing temporary extra hours — likely no other qualified faculty exist for this person's courses. This needs manual handling.",
+      error: optimizeResult.status === "infeasible"
+        ? "No reassignment exists even allowing temporary extra hours — likely no other qualified faculty exist for this person's courses. This needs manual handling."
+        : "The optimizer could not complete this leave rescheduling request. No timetable proposal was created; please retry or handle the leave manually.",
     };
+  }
+
+  if (optimizeResult.assignments.length === 0) {
+    return { error: "The optimizer returned an empty timetable. No proposal was created; check the course requirements and available slots." };
   }
 
   const { data: newVersion, error: versionError } = await supabase
@@ -286,7 +330,10 @@ export async function runLeaveOptimization(requestId: string) {
         time_slot_id: a.time_slot_id,
       }))
     );
-    if (entriesError) return { error: entriesError.message };
+    if (entriesError) {
+      await discardIncompleteProposal(supabase, newVersion.id);
+      return { error: "Could not save the proposed timetable: " + entriesError.message };
+    }
 
     const { error: workloadError } = await supabase.from("workload_entries").insert(
       optimizeResult.assignments.map((a) => ({
@@ -296,7 +343,10 @@ export async function runLeaveOptimization(requestId: string) {
         weekly_hours: courseById.get(a.course_id)?.required_hours ?? 0,
       }))
     );
-    if (workloadError) return { error: workloadError.message };
+    if (workloadError) {
+      await discardIncompleteProposal(supabase, newVersion.id);
+      return { error: "Could not save proposed workload totals: " + workloadError.message };
+    }
   }
 
   const hasExceptions = Object.keys(optimizeResult.exceptions).length > 0;
@@ -312,9 +362,23 @@ export async function runLeaveOptimization(requestId: string) {
     })
     .select()
     .single();
-  if (simError || !simulation) return { error: simError?.message ?? "Could not record simulation" };
+  if (simError || !simulation) {
+    await discardIncompleteProposal(supabase, newVersion.id);
+    return { error: simError?.message ?? "Could not record simulation" };
+  }
 
-  await supabase.from("requests").update({ status: "simulated" }).eq("id", requestId);
+  const { data: updatedRequest, error: requestUpdateError } = await supabase
+    .from("requests")
+    .update({ status: "simulated" })
+    .eq("id", requestId)
+    .in("status", ["pending", "analyzed"])
+    .select("id")
+    .maybeSingle();
+  if (requestUpdateError || !updatedRequest) {
+    await supabase.from("simulations").delete().eq("id", simulation.id);
+    await discardIncompleteProposal(supabase, newVersion.id);
+    return { error: requestUpdateError?.message ?? "This leave request was processed elsewhere. No proposal was retained." };
+  }
 
   const admin = createServiceRoleClient();
   await admin.from("audit_logs").insert({
@@ -333,54 +397,34 @@ export async function runLeaveOptimization(requestId: string) {
 export async function approveSimulation(simulationId: string) {
   const auth = await requireHod();
   if (!auth.ok) return { error: auth.error };
-  const { profile } = auth;
 
   const supabase = await createClient();
-  const { data: simulation, error: fetchError } = await supabase
-    .from("simulations")
-    .select("*")
-    .eq("id", simulationId)
-    .single();
-  if (fetchError || !simulation || !simulation.proposed_version_id) return { error: "Simulation not found" };
-
-  const { error: updateError } = await supabase
-    .from("plan_versions")
-    .update({ status: "published", approved_by: profile.id, effective_from: new Date().toISOString().slice(0, 10) })
-    .eq("id", simulation.proposed_version_id);
-  if (updateError) return { error: updateError.message };
-
-  const admin = createServiceRoleClient();
-  await admin.from("audit_logs").insert({
-    actor_id: profile.id,
-    action: "plan.approved",
-    entity_type: "plan_versions",
-    entity_id: simulation.proposed_version_id,
-  });
-
-  // If this simulation came from a leave request's optimization run, closing
-  // the plan also closes the loop on the request itself — the HOD doesn't
-  // need a separate "now also approve the request" step.
-  if (simulation.request_id) {
-    await supabase.from("requests").update({ status: "approved" }).eq("id", simulation.request_id);
+  // The RPC validates permissions, proposal lineage, freshness and all
+  // related state transitions inside one PostgreSQL transaction.
+  const { data: proposedVersionId, error: decisionError } = await supabase.rpc(
+    "decide_simulation",
+    { p_simulation_id: simulationId, p_decision: "approve" }
+  );
+  if (decisionError || !proposedVersionId) {
+    return { error: decisionError?.message ?? "Could not publish this proposal" };
   }
 
-  // Notify every faculty member with a session in the newly published plan —
-  // spec's "notify every affected faculty member" (TIMETABLE_CHANGED event).
-  // In-app + email + WhatsApp, all best-effort per notifyUser's contract.
+  // Notifications are deliberately post-commit side effects. A delivery
+  // failure must never make a successfully published timetable look failed.
   const { data: affectedEntries } = await supabase
     .from("timetable_entries")
     .select("faculty_id")
-    .eq("plan_version_id", simulation.proposed_version_id);
-  const affectedFacultyIds = [...new Set((affectedEntries ?? []).map((e) => e.faculty_id))];
-  await Promise.all(
+    .eq("plan_version_id", proposedVersionId);
+  const affectedFacultyIds = [...new Set((affectedEntries ?? []).map((entry) => entry.faculty_id))];
+  await Promise.allSettled(
     affectedFacultyIds.map((facultyId) =>
       notifyUser({
         userId: facultyId,
         eventType: "TIMETABLE_CHANGED",
         subject: "Your timetable has been updated",
-        emailHtml: `<p>A new department timetable version has been published and includes your sessions.</p>`,
+        emailHtml: "<p>A new department timetable version has been published and includes your sessions.</p>",
         whatsappText: "Your LoadBalance timetable has been updated — check the app for details.",
-        payload: { planVersionId: simulation.proposed_version_id },
+        payload: { planVersionId: proposedVersionId },
       })
     )
   );
@@ -393,39 +437,16 @@ export async function approveSimulation(simulationId: string) {
 export async function rejectSimulation(simulationId: string) {
   const auth = await requireHod();
   if (!auth.ok) return { error: auth.error };
-  const { profile } = auth;
 
   const supabase = await createClient();
-  const { data: simulation, error: fetchError } = await supabase
-    .from("simulations")
-    .select("proposed_version_id, request_id")
-    .eq("id", simulationId)
-    .single();
-  if (fetchError || !simulation || !simulation.proposed_version_id) return { error: "Simulation not found" };
-
-  // Published plan is left completely untouched — this is the spec's core
-  // safety guarantee ("we never mutate the official plan while experimenting").
-  const { error: updateError } = await supabase
-    .from("plan_versions")
-    .update({ status: "rejected" })
-    .eq("id", simulation.proposed_version_id);
-  if (updateError) return { error: updateError.message };
-
-  await supabase.from("simulations").update({ status: "rejected" }).eq("id", simulationId);
-
-  if (simulation.request_id) {
-    await supabase.from("requests").update({ status: "rejected" }).eq("id", simulation.request_id);
-  }
-
-  const admin = createServiceRoleClient();
-  await admin.from("audit_logs").insert({
-    actor_id: profile.id,
-    action: "plan.rejected",
-    entity_type: "plan_versions",
-    entity_id: simulation.proposed_version_id,
-  });
+  const { error } = await supabase.rpc(
+    "decide_simulation",
+    { p_simulation_id: simulationId, p_decision: "reject" }
+  );
+  if (error) return { error: error.message };
 
   revalidatePath("/schedule");
+  revalidatePath("/dashboard");
   return { success: true };
 }
 

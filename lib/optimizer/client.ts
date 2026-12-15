@@ -35,7 +35,7 @@ export interface OptimizeRequestBody {
 }
 
 export interface OptimizeResponseBody {
-  status: "optimal" | "feasible" | "infeasible";
+  status: "optimal" | "feasible" | "infeasible" | "unknown" | "model_invalid";
   assignments: {
     section_id: string;
     course_id: string;
