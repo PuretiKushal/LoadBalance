@@ -1,54 +1,65 @@
 # LoadBalance optimizer service
 
-The one Python piece of the stack — everything else is Next.js/TypeScript.
-Exists solely because Google OR-Tools CP-SAT (the real constraint solver
-used to build/rebalance timetables) has no good equivalent in the JS
-ecosystem.
+The Python service powers timetable optimization and document exports for the Next.js application. It uses Google OR-Tools CP-SAT for constraint-based scheduling and FastAPI for its HTTP API.
 
-## What's here
+## Responsibilities
 
-- `solver.py` — the actual CP-SAT model. Hard constraints: no double-booked
-  section/faculty per time slot, only qualified faculty assigned, exact
-  required sessions per course, weekly hour caps (hard normally, soft with
-  an explicit reported exception during mandatory-leave scenarios — this
-  matches the spec's "never silently violate the cap" rule).
-- `main.py` — FastAPI wrapper exposing `POST /optimize` and `GET /health`.
-  This is the only file the Next.js app talks to.
-- `test_solver.py` — a runnable verification script, not just an import
-  check. Re-derives every hard constraint independently from raw output
-  (doesn't trust the solver's own bookkeeping) and includes a scenario
-  specifically engineered so an exception *must* fire, proving that code
-  path works and not just the happy path.
+- solver.py contains the CP-SAT timetable model, including faculty qualification, availability, section/faculty conflict, session-count, and weekly workload constraints.
+- main.py exposes the optimization and export endpoints.
+- exports/ contains PDF and PowerPoint generation.
+- test_solver.py, test_exports.py, and test_api_auth.py cover solver behavior, generated documents, and API-key protection.
 
-## Running it locally
+## Run locally
 
-```bash
-python3 -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+Requires Python 3.11.
+
+~~~bash
+python -m venv .venv
+
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
 pip install -r requirements.txt
+~~~
 
-python3 test_solver.py          # should print "All optimizer tests passed."
+Set a strong OPTIMIZER_API_KEY in the service environment, then run:
 
-uvicorn main:app --reload --port 8123
-# then POST to http://127.0.0.1:8123/optimize — see test_solver.py for a
-# realistic request shape, or the OptimizeRequestIn schema in main.py
-```
+~~~bash
+uvicorn main:app --reload --port 8000
+~~~
 
-## Deploying (Render)
+The Next.js application should use the same secret and set OPTIMIZER_SERVICE_URL=http://127.0.0.1:8000.
 
-1. New Web Service → point at this `optimizer-service/` folder.
-2. Build command: `pip install -r requirements.txt`
-3. Start command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-4. No environment variables needed yet — this service doesn't talk to
-   Supabase or Groq directly; the Next.js app calls it and handles all of
-   that itself.
-5. Once deployed, put the Render URL into the Next.js app's env as
-   `OPTIMIZER_SERVICE_URL` (that wiring happens on the Next.js side, not
-   here).
+## API
 
-## What's NOT here yet
+- GET / and GET /health — public health checks.
+- POST /optimize — generate a timetable proposal.
+- POST /exports/pdf/lesson-plan
+- POST /exports/pdf/quiz
+- POST /exports/pdf/assignment
+- POST /exports/pdf/circulation-timetable
+- POST /exports/pptx
 
-Document generation (ReportLab for PDFs, python-pptx for slide decks) is
-listed in `requirements.txt` already since it'll live in this same service
-per the stack decision (one small Python service doing both "smart" jobs),
-but the actual export endpoints aren't built yet — that's a later step.
+All optimization and export endpoints require the X-Optimizer-Key header. The key is checked using a constant-time comparison; requests are rejected if the service key is missing or incorrect.
+
+## Run tests
+
+~~~bash
+python test_solver.py
+python test_exports.py
+python test_api_auth.py
+~~~
+
+## Deploy
+
+For a Render Web Service:
+
+- **Root directory:** optimizer-service
+- **Build command:** pip install -r requirements.txt
+- **Start command:** uvicorn main:app --host 0.0.0.0 --port $PORT
+- **Environment variable:** set OPTIMIZER_API_KEY to a strong secret.
+
+Then configure the web app's OPTIMIZER_SERVICE_URL to the service URL and its OPTIMIZER_API_KEY to the same secret. Do not expose the key in client-side code.
