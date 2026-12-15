@@ -174,6 +174,10 @@ export async function runSimulation() {
     };
   }
 
+  if (optimizeResult.assignments.length === 0) {
+    return { error: "The optimizer returned an empty timetable. No proposal was created; check the course requirements and available slots." };
+  }
+
   const { data: newVersion, error: versionError } = await supabase
     .from("plan_versions")
     .insert({
@@ -260,8 +264,11 @@ export async function runLeaveOptimization(requestId: string) {
   const { profile, departmentId } = auth;
 
   const supabase = await createClient();
-  const { data: request } = await supabase.from("requests").select("requester_id, type").eq("id", requestId).single();
+  const { data: request } = await supabase.from("requests").select("requester_id, type, status").eq("id", requestId).single();
   if (!request || request.type !== "leave") return { error: "This isn't a leave request" };
+  if (request.status !== "pending" && request.status !== "analyzed") {
+    return { error: "This leave request has already been simulated or processed" };
+  }
 
   const { data: leave } = await supabase.from("leave_requests").select("*").eq("request_id", requestId).single();
   if (!leave) return { error: "Leave details not found" };
@@ -295,6 +302,10 @@ export async function runLeaveOptimization(requestId: string) {
         ? "No reassignment exists even allowing temporary extra hours — likely no other qualified faculty exist for this person's courses. This needs manual handling."
         : "The optimizer could not complete this leave rescheduling request. No timetable proposal was created; please retry or handle the leave manually.",
     };
+  }
+
+  if (optimizeResult.assignments.length === 0) {
+    return { error: "The optimizer returned an empty timetable. No proposal was created; check the course requirements and available slots." };
   }
 
   const { data: newVersion, error: versionError } = await supabase
@@ -356,15 +367,17 @@ export async function runLeaveOptimization(requestId: string) {
     return { error: simError?.message ?? "Could not record simulation" };
   }
 
-  const { error: requestUpdateError } = await supabase
+  const { data: updatedRequest, error: requestUpdateError } = await supabase
     .from("requests")
     .update({ status: "simulated" })
     .eq("id", requestId)
-    .eq("status", "pending");
-  if (requestUpdateError) {
+    .in("status", ["pending", "analyzed"])
+    .select("id")
+    .maybeSingle();
+  if (requestUpdateError || !updatedRequest) {
     await supabase.from("simulations").delete().eq("id", simulation.id);
     await discardIncompleteProposal(supabase, newVersion.id);
-    return { error: "Could not link the leave request to its simulation: " + requestUpdateError.message };
+    return { error: requestUpdateError?.message ?? "This leave request was processed elsewhere. No proposal was retained." };
   }
 
   const admin = createServiceRoleClient();
@@ -399,12 +412,15 @@ export async function approveSimulation(simulationId: string) {
 
   const { data: proposedVersion, error: proposedFetchError } = await supabase
     .from("plan_versions")
-    .select("id, department_id, status")
+    .select("id, department_id, status, based_on_version_id")
     .eq("id", simulation.proposed_version_id)
     .eq("department_id", departmentId)
     .maybeSingle();
   if (proposedFetchError || !proposedVersion) return { error: "The proposed timetable does not belong to your department" };
   if (proposedVersion.status !== "proposed") return { error: "This timetable proposal has already been processed" };
+  if (proposedVersion.based_on_version_id !== simulation.base_version_id) {
+    return { error: "The proposal lineage is inconsistent. It cannot be published safely." };
+  }
 
   // Never publish a proposal built against an older official plan. A newer
   // published plan (or the initial draft before first publication) wins.
