@@ -407,6 +407,7 @@ export async function approveSimulation(simulationId: string) {
     .eq("id", simulationId)
     .single();
   if (fetchError || !simulation || !simulation.proposed_version_id) return { error: "Simulation not found" };
+  const proposedVersionId = simulation.proposed_version_id;
   if (!isSimulationAwaitingDecision(simulation.status)) {
     return { error: "This simulation is no longer awaiting a decision" };
   }
@@ -414,7 +415,7 @@ export async function approveSimulation(simulationId: string) {
   const { data: proposedVersion, error: proposedFetchError } = await supabase
     .from("plan_versions")
     .select("id, department_id, status, based_on_version_id")
-    .eq("id", simulation.proposed_version_id)
+    .eq("id", proposedVersionId)
     .eq("department_id", departmentId)
     .maybeSingle();
   if (proposedFetchError || !proposedVersion) return { error: "The proposed timetable does not belong to your department" };
@@ -459,7 +460,7 @@ export async function approveSimulation(simulationId: string) {
       const { data, error } = await supabase
         .from("plan_versions")
         .update({ status: nextStatus, approved_by: profile.id, effective_from: new Date().toISOString().slice(0, 10) })
-        .eq("id", simulation.proposed_version_id)
+        .eq("id", proposedVersionId)
         .eq("department_id", departmentId)
         .eq("status", expectedStatus)
         .select("id")
@@ -528,7 +529,7 @@ export async function rejectSimulation(simulationId: string) {
       const { data, error } = await supabase
         .from("plan_versions")
         .update({ status: nextStatus })
-        .eq("id", simulation.proposed_version_id)
+        .eq("id", proposedVersionId)
         .eq("department_id", departmentId)
         .eq("status", expectedStatus)
         .select("id")
@@ -584,7 +585,7 @@ export async function getLatestSimulation(departmentId: string): Promise<Simulat
   if (!simulation) return null;
 
   const { data: proposedVersion } = simulation.proposed_version_id
-    ? await supabase.from("plan_versions").select("version_number, status").eq("id", simulation.proposed_version_id).single()
+    ? await supabase.from("plan_versions").select("version_number, status").eq("id", proposedVersionId).single()
     : { data: null };
 
   return {
