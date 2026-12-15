@@ -129,10 +129,6 @@ def _validate_request(req: OptimizeRequest, time_limit_seconds: float) -> None:
         raise ValueError("Missing workload limits for qualified faculty: " + ", ".join(sorted(missing)))
 
     assignment_keys = set()
-    valid_requirement_faculty = {
-        (r.section_id, r.course_id, fid)
-        for r in req.requirements for fid in r.qualified_faculty_ids
-    }
     for a in req.current_assignments:
         key = (a.section_id, a.course_id, a.time_slot_id)
         if key in assignment_keys:
@@ -210,9 +206,9 @@ def solve(req: OptimizeRequest, time_limit_seconds: float = 10.0) -> OptimizeRes
         for (s, c, sl, f), v in x.items():
             if f == faculty_id:
                 hrs = hours_per_session_by_req[(s, c)]
-                # CP-SAT wants integers — hours are scaled by 2 so half-hour
-                # granularity survives (avoids float coefficients entirely).
-                weighted_terms.append((v, int(round(hrs * 2))))
+                # CP-SAT wants integer coefficients; use minutes so all valid
+                # whole-minute durations are represented exactly.
+                weighted_terms.append((v, int(round(hrs * 60))))
 
         total_scaled = sum(v * coef for v, coef in weighted_terms) if weighted_terms else 0
         cap_scaled = int(round(cap_by_faculty[faculty_id] * 60))
