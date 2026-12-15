@@ -145,10 +145,11 @@ export async function runSimulation() {
     allow_cap_exception: false,
   });
 
-  if (optimizeResult.status === "infeasible") {
+  if (optimizeResult.status !== "optimal" && optimizeResult.status !== "feasible") {
     return {
-      error:
-        "No feasible schedule exists with the current setup — likely too few qualified faculty for the required sessions, or not enough time slots. Try adding more time slots or faculty qualifications.",
+      error: optimizeResult.status === "infeasible"
+        ? "No feasible schedule exists with the current setup — likely too few qualified faculty for the required sessions, or not enough time slots. Try adding more time slots or faculty qualifications."
+        : "The optimizer could not complete this request. No timetable proposal was created; please retry or simplify the scheduling inputs.",
     };
   }
 
@@ -257,10 +258,11 @@ export async function runLeaveOptimization(requestId: string) {
     allow_cap_exception: true,
   });
 
-  if (optimizeResult.status === "infeasible") {
+  if (optimizeResult.status !== "optimal" && optimizeResult.status !== "feasible") {
     return {
-      error:
-        "No reassignment exists even allowing temporary extra hours — likely no other qualified faculty exist for this person's courses. This needs manual handling.",
+      error: optimizeResult.status === "infeasible"
+        ? "No reassignment exists even allowing temporary extra hours — likely no other qualified faculty exist for this person's courses. This needs manual handling."
+        : "The optimizer could not complete this leave rescheduling request. No timetable proposal was created; please retry or handle the leave manually.",
     };
   }
 
