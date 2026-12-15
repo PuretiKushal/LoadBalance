@@ -113,9 +113,22 @@ async function gatherOptimizerInputs(departmentId: string) {
     const qualifiedIds = requirementMap.get(key)!.qualified_faculty_ids;\n    if (!qualifiedIds.includes(q.faculty_id)) qualifiedIds.push(q.faculty_id);
   }
 
-  const faculty_limits = (facultyProfiles ?? [])
-    .filter((f) => f.designation)
-    .map((f) => ({ faculty_id: f.id, weekly_hours_cap: limitByDesignation.get(f.designation!) ?? 999 }));
+  const qualifiedFacultyIds = new Set(
+    [...requirementMap.values()].flatMap((requirement) => requirement.qualified_faculty_ids)
+  );
+  const facultyById = new Map((facultyProfiles ?? []).map((faculty) => [faculty.id, faculty]));
+  const faculty_limits = [];
+  for (const facultyId of qualifiedFacultyIds) {
+    const faculty = facultyById.get(facultyId);
+    if (!faculty?.designation) {
+      return { error: `Set a designation for qualified faculty member ${facultyId} before running a simulation` as const };
+    }
+    const weeklyHoursCap = limitByDesignation.get(faculty.designation);
+    if (weeklyHoursCap == null) {
+      return { error: `Configure a weekly workload limit for the ${faculty.designation} designation before running a simulation` as const };
+    }
+    faculty_limits.push({ faculty_id: facultyId, weekly_hours_cap: weeklyHoursCap });
+  }
 
   return { ok: true as const, courseById, timeSlots, requirementMap, faculty_limits };
 }
