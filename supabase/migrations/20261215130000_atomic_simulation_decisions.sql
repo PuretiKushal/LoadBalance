@@ -1,4 +1,14 @@
 -- Make timetable decisions a single PostgreSQL transaction.
+-- The private profile lookup helpers are used from RLS policies. They must
+-- execute as their migration owner so reading profiles does not recursively
+-- re-enter the profiles RLS policy. Their fixed search_path values were set
+-- when they were moved into the private schema.
+ALTER FUNCTION private.current_profile_id() SECURITY DEFINER;
+ALTER FUNCTION private.current_user_role() SECURITY DEFINER;
+ALTER FUNCTION private.current_department_id() SECURITY DEFINER;
+ALTER FUNCTION private.is_hod() SECURITY DEFINER;
+ALTER FUNCTION private.coordinates_section(uuid) SECURITY DEFINER;
+
 -- The department row serializes competing decisions in the same department;
 -- proposal/simulation rows are also locked and every transition is revalidated
 -- inside the transaction rather than relying on earlier application reads.
