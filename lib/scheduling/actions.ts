@@ -6,7 +6,6 @@ import { getCurrentProfile } from "@/lib/auth/rbac";
 import { callOptimizer, type OptimizeCourseRequirement } from "@/lib/optimizer/client";
 import { notifyUser } from "@/lib/notifications/dispatch";
 import { daysOfWeekBetween } from "@/lib/scheduling/dateUtils";
-import { claimProposalDecision, hasValidProposalLineage, isCurrentBaseVersion, isSimulationAwaitingDecision } from "@/lib/scheduling/lifecycle";
 
 async function requireHod(): Promise<
   | { ok: true; profile: NonNullable<Awaited<ReturnType<typeof getCurrentProfile>>>; departmentId: string }
