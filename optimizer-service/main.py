@@ -122,7 +122,10 @@ def optimize(body: OptimizeRequestIn, _auth: None = Depends(require_optimizer_ke
         allow_cap_exception=body.allow_cap_exception,
     )
 
-    result = solve(req)
+    try:
+        result = solve(req)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return OptimizeResponse(
         status=result.status,
