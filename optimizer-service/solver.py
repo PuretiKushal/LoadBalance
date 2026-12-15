@@ -119,6 +119,9 @@ def _validate_request(req: OptimizeRequest, time_limit_seconds: float) -> None:
             raise ValueError("Faculty limits must have unique, non-empty faculty IDs")
         if not math.isfinite(limit.weekly_hours_cap) or limit.weekly_hours_cap <= 0:
             raise ValueError(f"{limit.faculty_id}: weekly_hours_cap must be finite and positive")
+        cap_minutes = limit.weekly_hours_cap * 60
+        if abs(cap_minutes - round(cap_minutes)) > 1e-7:
+            raise ValueError(f"{limit.faculty_id}: weekly_hours_cap must use whole-minute precision")
         limits[limit.faculty_id] = limit.weekly_hours_cap
 
     missing = faculty_ids - limits.keys()
@@ -137,8 +140,8 @@ def _validate_request(req: OptimizeRequest, time_limit_seconds: float) -> None:
         assignment_keys.add(key)
         if a.time_slot_id not in req.time_slot_ids:
             raise ValueError(f"Current assignment references unknown time slot: {a.time_slot_id}")
-        if (a.section_id, a.course_id, a.faculty_id) not in valid_requirement_faculty:
-            raise ValueError("Current assignment references an unknown requirement or unqualified faculty member")
+        if (a.section_id, a.course_id) not in requirement_keys:
+            raise ValueError("Current assignment references an unknown course requirement")
 
     for faculty_id, unavailable_slots in req.unavailable.items():
         unknown_slots = set(unavailable_slots) - set(req.time_slot_ids)
@@ -233,7 +236,7 @@ def solve(req: OptimizeRequest, time_limit_seconds: float = 10.0) -> OptimizeRes
     if req.allow_cap_exception:
         # Minimise total exception overflow first and foremost (spec: exceptions
         # are a last resort), then maximise plan stability as a tiebreaker.
-        model.Minimize(sum(overflow_vars.values()) * 1000 - sum(kept_terms))
+        model.Minimize(sum(overflow_vars.values()) * (len(kept_terms) + 1) - sum(kept_terms))
     else:
         model.Maximize(sum(kept_terms))
 
