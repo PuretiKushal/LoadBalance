@@ -15,6 +15,7 @@ LoadBalance helps a department organize its academic structure, manage faculty w
 - **Workload-aware optimization:** generate timetable proposals with Google OR-Tools CP-SAT, respecting faculty qualifications, availability, weekly workload limits, and scheduling constraints.
 - **Requests and leave:** let faculty submit leave, workload, duty-swap, and schedule-conflict requests for review.
 - **Review and approval:** let authorized department heads approve or reject timetable proposals. Decisions are committed atomically and recorded in the audit log.
+- **AI assistance:** draft formal requests, review leave-request impact, and generate lesson plans, quizzes, assignments, and presentation outlines through a server-side Groq integration. AI suggestions are advisory; timetable feasibility is determined by the optimizer.
 - **Exports:** generate timetable and academic-document exports through the Python service.
 
 ## Try the demo
@@ -60,6 +61,7 @@ Fill in the values in .env.local:
 | SUPABASE_SERVICE_ROLE_KEY | Server-only Supabase service-role key; never expose it to the browser |
 | OPTIMIZER_SERVICE_URL | Base URL of the Python optimizer service |
 | OPTIMIZER_API_KEY | Shared secret used by the web app to authenticate with the optimizer |
+| GROQ_API_KEY | Optional server-side key for AI-assisted features; communication drafting has a non-AI fallback when unavailable |
 
 Start the Next.js development server:
 

@@ -1,52 +1,19 @@
-# AI layer
+# LoadBalance AI layer
 
-Three features from the spec, all routed through one Groq client
-(`groq.ts`) — matches "single AI provider, server-side only, never a
-client-side call."
+The AI features run inside Next.js server-side actions and share one Groq client in groq.ts. The API key is never sent to the browser.
 
-- `communicationGenerator.ts` — drafts formal request wording; falls back
-  to the deterministic template (`lib/requests/templates.ts`) if Groq is
-  unavailable, so a leave request submission is never blocked by an AI
-  outage.
-- `hodDecisionAssistant.ts` — analyzes leave-request impact using real
-  department data (affected sessions, possible substitutes and their
-  current load). Advisory only — never writes to `plan_versions` or
-  `timetable_entries`; the OR-Tools optimizer remains the sole source of
-  truth for feasibility.
-- `facultyCopilot.ts` — lesson plans, quizzes, assignments, PPT outlines.
-  PPT output is validated structured JSON, ready to be handed to
-  `python-pptx` in the optimizer-service once the export endpoints are
-  built.
+## Features
 
-## What's genuinely verified vs. what needs a real key
+- communicationGenerator.ts drafts formal wording for faculty requests. It falls back to deterministic templates if Groq is unavailable, so request submission does not depend on an AI response.
+- hodDecisionAssistant.ts provides advisory analysis of leave-request impact using department data. It does not approve requests or write timetable records; the OR-Tools optimizer remains responsible for scheduling feasibility.
+- facultyCopilot.ts generates structured lesson plans, quizzes, assignments, and presentation outlines. The optimizer service provides PDF and PowerPoint export endpoints for supported document types.
 
-This sandbox can't reach `api.groq.com` (outside the allowed network list)
-and there's no live API key yet, so:
+## Configuration
 
-**Verified for real, right now:**
-- `lib/ai/_test_schemas.ts` — runs every Zod schema against valid AND
-  deliberately malformed/hallucinated JSON shapes (missing fields, wrong
-  types, conversational text wrapped around JSON, an out-of-range quiz
-  answer index) and confirms each is accepted or rejected correctly.
-- `lib/ai/_test_fallback.ts` — runs `generateFormalRequestTextAI` with no
-  `GROQ_API_KEY` set (the actual current state) and confirms it falls back
-  cleanly to a complete, correctly-personalized result rather than
-  crashing or returning something empty.
+Set GROQ_API_KEY in the Next.js server environment to enable Groq-backed features. It is optional for the core application. Without it, communication drafting uses its deterministic fallback; AI-specific actions that require Groq cannot generate a live response.
 
-Run either with `npx tsx lib/ai/_test_schemas.ts` (needs `tsx` —
-`npm install --no-save tsx` if it's not already there).
+Never expose GROQ_API_KEY through a NEXT_PUBLIC_ variable or client-side code.
 
-**NOT yet verified — needs a real `GROQ_API_KEY`:**
-- That Groq actually returns well-formed JSON for these prompts in
-  practice (the schemas will catch it if not, but nobody's watched it
-  succeed against the live API yet).
-- The actual quality/usefulness of the generated content.
+## Validation
 
-## Setup
-
-Add to the Next.js app's environment:
-```
-GROQ_API_KEY=your-key-here
-```
-No other configuration needed — there's no separate AI service to deploy;
-this all runs as Next.js Server Actions.
+The repository includes schema and fallback test scripts in this directory. The actual quality and availability of live Groq responses depend on the configured API key and provider availability.
