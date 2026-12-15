@@ -110,7 +110,7 @@ async function gatherOptimizerInputs(departmentId: string) {
         qualified_faculty_ids: [],
       });
     }
-    requirementMap.get(key)!.qualified_faculty_ids.push(q.faculty_id);
+    const qualifiedIds = requirementMap.get(key)!.qualified_faculty_ids;\n    if (!qualifiedIds.includes(q.faculty_id)) qualifiedIds.push(q.faculty_id);
   }
 
   const faculty_limits = (facultyProfiles ?? [])
