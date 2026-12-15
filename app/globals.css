@@ -206,7 +206,7 @@ section.block { position: relative; z-index: 2; padding: 8rem 6vw; border-top: 1
 @media (max-width: 760px) {
   #appShell { grid-template-columns: 1fr; padding-top: 4.3rem; }
   #appShell .sidebar { position: sticky; top: 4.3rem; z-index: 15; height: auto; padding: .55rem .75rem; border-right: 0; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 94%, transparent); overflow-x: auto; }
-  #appShell .sidebar > div:first-child { display: none; }
+  #appShell .sidebar > div:first-child { display: flex; gap: .25rem; width: max-content; }
   #appShell .sidebar .side-link { display: inline-flex; width: auto; white-space: nowrap; margin: 0 .25rem 0 0; padding: .65rem .75rem; }
   #appShell .sidebar .sidebar-bottom { display: none; }
   #appShell .sidebar { flex-direction: row; }
