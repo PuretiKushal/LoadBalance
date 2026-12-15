@@ -9,12 +9,12 @@ export function isSimulationAwaitingDecision(status: string): status is "valid" 
   return status === "valid" || status === "exception_required";
 }
 
-export function hasValidProposalLineage(proposalBaseVersionId: string | null, simulationBaseVersionId: string) {
-  return proposalBaseVersionId === simulationBaseVersionId;
+export function hasValidProposalLineage(proposalBaseVersionId: string | null, simulationBaseVersionId: string | null) {
+  return proposalBaseVersionId !== null && simulationBaseVersionId !== null && proposalBaseVersionId === simulationBaseVersionId;
 }
 
-export function isCurrentBaseVersion(simulationBaseVersionId: string, currentBaseVersionId: string | null) {
-  return currentBaseVersionId !== null && simulationBaseVersionId === currentBaseVersionId;
+export function isCurrentBaseVersion(simulationBaseVersionId: string | null, currentBaseVersionId: string | null) {
+  return simulationBaseVersionId !== null && currentBaseVersionId !== null && simulationBaseVersionId === currentBaseVersionId;
 }
 
 /**
