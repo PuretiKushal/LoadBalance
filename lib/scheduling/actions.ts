@@ -398,99 +398,26 @@ export async function runLeaveOptimization(requestId: string) {
 export async function approveSimulation(simulationId: string) {
   const auth = await requireHod();
   if (!auth.ok) return { error: auth.error };
-  const { profile, departmentId } = auth;
 
   const supabase = await createClient();
-  const { data: simulation, error: fetchError } = await supabase
-    .from("simulations")
-    .select("id, status, base_version_id, proposed_version_id, request_id")
-    .eq("id", simulationId)
-    .single();
-  if (fetchError || !simulation || !simulation.proposed_version_id) return { error: "Simulation not found" };
-  const proposedVersionId = simulation.proposed_version_id;
-  if (!isSimulationAwaitingDecision(simulation.status)) {
-    return { error: "This simulation is no longer awaiting a decision" };
-  }
-
-  const { data: proposedVersion, error: proposedFetchError } = await supabase
-    .from("plan_versions")
-    .select("id, department_id, status, based_on_version_id")
-    .eq("id", proposedVersionId)
-    .eq("department_id", departmentId)
-    .maybeSingle();
-  if (proposedFetchError || !proposedVersion) return { error: "The proposed timetable does not belong to your department" };
-  if (proposedVersion.status !== "proposed") return { error: "This timetable proposal has already been processed" };
-  if (!hasValidProposalLineage(proposedVersion.based_on_version_id, simulation.base_version_id)) {
-    return { error: "The proposal lineage is inconsistent. It cannot be published safely." };
-  }
-
-  // Never publish a proposal built against an older official plan. A newer
-  // published plan (or the initial draft before first publication) wins.
-  const { data: latestPublished, error: publishedError } = await supabase
-    .from("plan_versions")
-    .select("id")
-    .eq("department_id", departmentId)
-    .eq("status", "published")
-    .order("version_number", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (publishedError) return { error: "Could not verify the current published timetable" };
-
-  let currentBase = latestPublished;
-  if (!currentBase) {
-    const { data: latestDraft, error: draftError } = await supabase
-      .from("plan_versions")
-      .select("id")
-      .eq("department_id", departmentId)
-      .eq("status", "draft")
-      .order("version_number", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (draftError) return { error: "Could not verify the current draft timetable" };
-    currentBase = latestDraft;
-  }
-  if (!isCurrentBaseVersion(simulation.base_version_id, currentBase?.id ?? null)) {
-    return { error: "This proposal is based on an older timetable. Run a new simulation against the latest version before publishing." };
-  }
-
-  // Compare-and-set makes approval single-use: concurrent clicks cannot
-  // publish the same proposal twice or overwrite a rejected/published plan.
-  const decision = await claimProposalDecision(
-    async (expectedStatus, nextStatus) => {
-      const { data, error } = await supabase
-        .from("plan_versions")
-        .update({ status: nextStatus, approved_by: profile.id, effective_from: new Date().toISOString().slice(0, 10) })
-        .eq("id", proposedVersionId)
-        .eq("department_id", departmentId)
-        .eq("status", expectedStatus)
-        .select("id")
-        .maybeSingle();
-      return { data, error };
-    },
-    "published"
+  // The RPC validates permissions, proposal lineage, freshness and all
+  // related state transitions inside one PostgreSQL transaction.
+  const { data: proposedVersionId, error: decisionError } = await supabase.rpc(
+    "decide_simulation",
+    { p_simulation_id: simulationId, p_decision: "approve" }
   );
-  if (!decision.success) return { error: decision.error };
-
-  const admin = createServiceRoleClient();
-  await admin.from("audit_logs").insert({
-    actor_id: profile.id,
-    action: "plan.approved",
-    entity_type: "plan_versions",
-    entity_id: simulation.proposed_version_id,
-    before: { status: "proposed" },
-    after: { status: "published", simulationId },
-  });
-
-  if (simulation.request_id) {
-    await supabase.from("requests").update({ status: "approved" }).eq("id", simulation.request_id).eq("status", "simulated");
+  if (decisionError || !proposedVersionId) {
+    return { error: decisionError?.message ?? "Could not publish this proposal" };
   }
 
+  // Notifications are deliberately post-commit side effects. A delivery
+  // failure must never make a successfully published timetable look failed.
   const { data: affectedEntries } = await supabase
     .from("timetable_entries")
     .select("faculty_id")
-    .eq("plan_version_id", simulation.proposed_version_id);
-  const affectedFacultyIds = [...new Set((affectedEntries ?? []).map((e) => e.faculty_id))];
-  await Promise.all(
+    .eq("plan_version_id", proposedVersionId);
+  const affectedFacultyIds = [...new Set((affectedEntries ?? []).map((entry) => entry.faculty_id))];
+  await Promise.allSettled(
     affectedFacultyIds.map((facultyId) =>
       notifyUser({
         userId: facultyId,
@@ -498,7 +425,7 @@ export async function approveSimulation(simulationId: string) {
         subject: "Your timetable has been updated",
         emailHtml: "<p>A new department timetable version has been published and includes your sessions.</p>",
         whatsappText: "Your LoadBalance timetable has been updated — check the app for details.",
-        payload: { planVersionId: simulation.proposed_version_id },
+        payload: { planVersionId: proposedVersionId },
       })
     )
   );
@@ -511,50 +438,13 @@ export async function approveSimulation(simulationId: string) {
 export async function rejectSimulation(simulationId: string) {
   const auth = await requireHod();
   if (!auth.ok) return { error: auth.error };
-  const { profile, departmentId } = auth;
 
   const supabase = await createClient();
-  const { data: simulation, error: fetchError } = await supabase
-    .from("simulations")
-    .select("id, status, base_version_id, proposed_version_id, request_id")
-    .eq("id", simulationId)
-    .single();
-  if (fetchError || !simulation || !simulation.proposed_version_id) return { error: "Simulation not found" };
-  const proposedVersionId = simulation.proposed_version_id;
-  if (!isSimulationAwaitingDecision(simulation.status)) {
-    return { error: "This simulation is no longer awaiting a decision" };
-  }
-
-  const decision = await claimProposalDecision(
-    async (expectedStatus, nextStatus) => {
-      const { data, error } = await supabase
-        .from("plan_versions")
-        .update({ status: nextStatus })
-        .eq("id", proposedVersionId)
-        .eq("department_id", departmentId)
-        .eq("status", expectedStatus)
-        .select("id")
-        .maybeSingle();
-      return { data, error };
-    },
-    "rejected"
+  const { error } = await supabase.rpc(
+    "decide_simulation",
+    { p_simulation_id: simulationId, p_decision: "reject" }
   );
-  if (!decision.success) return { error: decision.error };
-
-  await supabase.from("simulations").update({ status: "rejected" }).eq("id", simulationId);
-  if (simulation.request_id) {
-    await supabase.from("requests").update({ status: "rejected" }).eq("id", simulation.request_id).eq("status", "simulated");
-  }
-
-  const admin = createServiceRoleClient();
-  await admin.from("audit_logs").insert({
-    actor_id: profile.id,
-    action: "plan.rejected",
-    entity_type: "plan_versions",
-    entity_id: simulation.proposed_version_id,
-    before: { status: "proposed" },
-    after: { status: "rejected", simulationId },
-  });
+  if (error) return { error: error.message };
 
   revalidatePath("/schedule");
   revalidatePath("/dashboard");
