@@ -120,7 +120,7 @@ The GitHub Actions workflow runs the web checks, optimizer tests, dependency aud
 
 ## Database migration note
 
-The supabase/migrations/ directory contains the checked-in schema, security, and later application migrations. The existing production Supabase project also has historical demo-mode migrations recorded remotely that are not all represented as timestamped files in this repository. **Do not run supabase db push against production or treat this folder as a complete clean-room replay until that migration history has been reconciled.**
+The timestamped files in `supabase/migrations/` now match all 15 migration versions recorded in the production Supabase project's migration history. The older `0001_init.sql`, `0002_rls.sql`, and `0003_storage.sql` files are legacy bootstrap SQL retained for local setup and test fixtures; they are not part of that timestamped production migration ledger. CI applies the relevant bootstrap and timestamped SQL to an isolated PostgreSQL instance. Do not run `supabase db push` against production until a clean local replay and the treatment of these legacy bootstrap files have been explicitly validated.
 
 ## Security notes
 
