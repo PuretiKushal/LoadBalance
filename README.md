@@ -1,133 +1,186 @@
 # LoadBalance
 
-**Faculty workload management and timetable optimization for academic departments.**
+**A faculty workload management and timetable optimization platform for academic departments.**
 
-LoadBalance helps a department organize its academic structure, manage faculty workload, build conflict-aware timetables, and handle schedule-related requests in one place.
+LoadBalance helps academic departments organize faculty, courses, sections, and weekly schedules. It combines workload tracking, constraint-based timetable generation, schedule simulations, and request management in one application.
 
-- **Live app:** https://loadbalance-amber.vercel.app
-- **Interactive demo:** https://loadbalance-amber.vercel.app/demo
-- **CI:** ![CI](https://github.com/PuretiKushal/LoadBalance/actions/workflows/ci.yml/badge.svg)
+<p align="center">
+  <a href="https://loadbalance-amber.vercel.app"><img src="https://img.shields.io/badge/Live%20App-Visit%20LoadBalance-0f766e?style=for-the-badge" alt="Live App"></a>
+  <a href="https://loadbalance-amber.vercel.app/demo"><img src="https://img.shields.io/badge/Interactive%20Demo-Try%20Demo-2563eb?style=for-the-badge" alt="Interactive Demo"></a>
+</p>
 
-## What it does
+![CI](https://github.com/PuretiKushal/LoadBalance/actions/workflows/ci.yml/badge.svg)
 
-- **Department setup:** manage sections, courses, time slots, faculty, teaching qualifications, and coordinator assignments.
-- **Timetable management:** create and maintain schedules with department-scoped data.
-- **Workload-aware optimization:** generate timetable proposals with Google OR-Tools CP-SAT, respecting faculty qualifications, availability, weekly workload limits, and scheduling constraints.
-- **Requests and leave:** let faculty submit leave, workload, duty-swap, and schedule-conflict requests for review.
-- **Review and approval:** let authorized department heads approve or reject timetable proposals. Decisions are committed atomically and recorded in the audit log.
-- **AI assistance:** draft formal requests, review leave-request impact, and generate lesson plans, quizzes, assignments, and presentation outlines through a server-side Groq integration. AI suggestions are advisory; timetable feasibility is determined by the optimizer.
-- **Exports:** generate timetable and academic-document exports through the Python service.
+## About the Project
 
-## Try the demo
+Academic scheduling involves more than assigning courses to periods. Departments also need to account for faculty qualifications, availability, workload limits, timetable conflicts, and changes caused by leave or other requests.
 
-Open the [interactive demo](https://loadbalance-amber.vercel.app/demo) to explore the application shell and sample HOD, faculty, and coordinator workflows.
+LoadBalance brings these tasks together through role-based workflows for department heads, faculty members, and coordinators.
 
-The demo is intentionally self-contained: it uses local sample data, does not require an account or write to Supabase, and resets when the page is refreshed. It showcases the interface and selected workflows; it is not a live connected workspace.
+## Key Features
 
-## Tech stack
+### 1. Department and Faculty Management
+- Set up departments, sections, courses, time slots, and faculty records.
+- Configure course requirements, faculty qualifications, and coordinator assignments.
+- Import course and timetable data in bulk.
+
+### 2. Faculty Workload Tracking
+- Calculate weekly workload from the published timetable and assigned responsibilities.
+- Compare faculty hours against designation-based workload limits.
+- View department-level workload summaries and identify faculty who are approaching or exceeding their limits.
+
+### 3. Constraint-Based Timetable Optimization
+- Generate timetable proposals using Google OR-Tools CP-SAT.
+- Enforce scheduling constraints such as faculty qualifications, faculty availability, section conflicts, and weekly workload caps.
+- Prefer keeping existing faculty and time-slot assignments where possible, reducing unnecessary timetable changes.
+- Handle mandatory-leave scenarios with clearly reported workload exceptions for review rather than silently exceeding limits.
+
+### 4. Simulation and Approval
+- Review proposed schedules against the current published plan.
+- Compare timetable changes and faculty workload before and after a simulation.
+- Allow authorized department heads to approve or reject proposals.
+- Record decisions and protect concurrent approvals through atomic database operations.
+
+### 5. Requests and Notifications
+- Support faculty requests related to leave, workload, duty swaps, and timetable conflicts.
+- Provide review workflows for department heads and coordinators.
+- Keep users informed through in-app notifications and configured notification channels.
+
+### 6. AI-Assisted Academic Tools
+- Draft formal requests and assist with reviewing the impact of leave requests.
+- Generate lesson plans, quizzes, assignments, and presentation outlines.
+- AI-generated content is advisory; timetable feasibility is determined by the constraint-based optimizer.
+
+### 7. Document Exports
+- Export timetables and generated academic materials as PDF documents.
+- Generate PowerPoint presentations from presentation outlines.
+
+## How It Works
+
+1. **Set up the department:** Add sections, courses, time slots, faculty, qualifications, and workload limits.
+2. **Build a schedule:** Create a timetable proposal using the optimizer and the department's scheduling requirements.
+3. **Simulate changes:** Review proposed assignments, timetable differences, workload changes, and any exceptions.
+4. **Review and decide:** Authorized users approve or reject the proposal. Approved changes become the published plan.
+5. **Manage ongoing requests:** Faculty can submit requests that are reviewed through the appropriate department workflow.
+
+## Interactive Demo
+
+Try the [LoadBalance interactive demo](https://loadbalance-amber.vercel.app/demo) to explore sample HOD, faculty, and coordinator workflows.
+
+The demo uses local sample data and does not require an account. It does not connect to or modify the production database, and its state resets when the page is refreshed. It demonstrates selected application workflows rather than a live department workspace.
+
+## Tech Stack
 
 | Layer | Technology |
 | --- | --- |
-| Web application | Next.js 16, React 19, TypeScript |
+| Frontend | Next.js 16, React 19, TypeScript |
 | Styling | Tailwind CSS |
 | Authentication and database | Supabase Auth, PostgreSQL, Row Level Security |
-| Timetable optimization | Python, FastAPI, Google OR-Tools CP-SAT |
-| Document exports | ReportLab, python-pptx |
-| Deployment | Vercel (web app), separate Python optimizer service |
+| Backend API | Python, FastAPI |
+| Timetable optimization | Google OR-Tools CP-SAT |
+| AI integration | Groq API |
+| Document generation | ReportLab, python-pptx |
+| Deployment | Vercel (web application), Render (Python optimizer service) |
 
-## Local development
+## Running Locally
 
 ### Requirements
-
-- Node.js **22.x** and npm
-- Python **3.11** for the optimizer service
+- Node.js 22.x and npm
+- Python 3.11
 - A Supabase project for authenticated application workflows
 
-### 1. Configure the web app
+### Web application
 
-~~~bash
+```bash
 git clone https://github.com/PuretiKushal/LoadBalance.git
 cd LoadBalance
 npm ci
 cp .env.example .env.local
-~~~
+```
 
-Fill in the values in .env.local:
+Configure the environment variables in `.env.local`:
 
 | Variable | Purpose |
 | --- | --- |
-| NEXT_PUBLIC_SUPABASE_URL | Supabase project URL |
-| NEXT_PUBLIC_SUPABASE_ANON_KEY | Supabase publishable/anon key |
-| SUPABASE_SERVICE_ROLE_KEY | Server-only Supabase service-role key; never expose it to the browser |
-| OPTIMIZER_SERVICE_URL | Base URL of the Python optimizer service |
-| OPTIMIZER_API_KEY | Shared secret used by the web app to authenticate with the optimizer |
-| GROQ_API_KEY | Optional server-side key for AI-assisted features; communication drafting has a non-AI fallback when unavailable |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable/anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service-role key |
+| `OPTIMIZER_SERVICE_URL` | URL of the Python optimizer service |
+| `OPTIMIZER_API_KEY` | Shared secret for requests to the optimizer |
+| `GROQ_API_KEY` | Optional server-side key for AI-assisted features |
 
-Start the Next.js development server:
+Start the web application:
 
-~~~bash
+```bash
 npm run dev
-~~~
+```
 
-### 2. Run the optimizer service
+### Python optimizer service
 
-In a second terminal:
+In a separate terminal:
 
-~~~bash
+```bash
 cd optimizer-service
 python -m venv .venv
-~~~
+```
 
-Activate the environment and install dependencies:
+Activate the virtual environment, install dependencies, and start the API:
 
-~~~bash
+```bash
 # macOS / Linux
 source .venv/bin/activate
 
 # Windows PowerShell
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 
 pip install -r requirements.txt
-~~~
-
-Set OPTIMIZER_API_KEY in the optimizer service environment to the same secret configured in the web app, then start the API:
-
-~~~bash
 uvicorn main:app --reload --port 8000
-~~~
+```
 
-For local development, set OPTIMIZER_SERVICE_URL=http://127.0.0.1:8000 in .env.local. The service exposes a public /health check; optimization and export endpoints require the X-Optimizer-Key header.
+Set `OPTIMIZER_API_KEY` in the optimizer service environment to the same secret used by the web application, and set `OPTIMIZER_SERVICE_URL=http://127.0.0.1:8000` in `.env.local`.
 
-## Tests and checks
+## Tests and CI
 
-From the repository root:
+Run the web checks from the repository root:
 
-~~~bash
+```bash
 npm run typecheck
 npm run test:scheduling
 npm run build
-~~~
+```
 
-For the Python optimizer, from optimizer-service/:
+Run the optimizer tests from `optimizer-service/`:
 
-~~~bash
+```bash
 python test_solver.py
 python test_exports.py
 python test_api_auth.py
-~~~
+```
 
-The GitHub Actions workflow runs the web checks, optimizer tests, dependency audit, and PostgreSQL integration/concurrency tests for timetable decisions.
+The GitHub Actions workflow runs web and optimizer checks, dependency auditing, and PostgreSQL integration and concurrency tests for timetable decisions.
 
-## Database migration note
+## Security
 
-The timestamped files in `supabase/migrations/` now match all 15 migration versions recorded in the production Supabase project's migration history. The older `0001_init.sql`, `0002_rls.sql`, and `0003_storage.sql` files are legacy bootstrap SQL retained for local setup and test fixtures; they are not part of that timestamped production migration ledger. CI applies the relevant bootstrap and timestamped SQL to an isolated PostgreSQL instance. Do not run `supabase db push` against production until a clean local replay and the treatment of these legacy bootstrap files have been explicitly validated.
+- Supabase Row Level Security and server-side role and department checks protect application data.
+- Keep `SUPABASE_SERVICE_ROLE_KEY`, `OPTIMIZER_API_KEY`, and `GROQ_API_KEY` on the server. Never expose secret keys through `NEXT_PUBLIC_` variables.
+- The optimizer API requires a shared key for optimization and export endpoints.
+- Timetable decisions are validated and committed through database-side operations designed to handle competing requests safely.
 
-## Security notes
+## Hackathon
 
-- Keep SUPABASE_SERVICE_ROLE_KEY and OPTIMIZER_API_KEY server-side. Do not prefix them with NEXT_PUBLIC_.
-- Database access is protected with Supabase Row Level Security and server-side role/department checks.
-- Timetable proposal decisions are performed by a PostgreSQL function that validates the caller and serializes competing decisions.
+**HackMatrix 2026 — Vignan's Institute of Information Technology (VIIT)**
+
+LoadBalance was developed as a competitive team project during HackMatrix 2026, organized at VIIT.
+
+## Team Members
+
+| Name | GitHub |
+| --- | --- |
+| Kushal Pureti | [@PuretiKushal](https://github.com/PuretiKushal) |
+| Pilla Sai Mohit | [@mohitttt06](https://github.com/mohitttt06) |
+| Siriki Taman | [@taman30](https://github.com/taman30) |
+| P. Rohit Reddy | — |
 
 ---
 
-Built as a practical academic scheduling and workload-management project.
+Built to make academic workload planning and timetable management more structured and transparent.
