@@ -9,8 +9,6 @@ LoadBalance helps academic departments organize faculty, courses, sections, and 
   <a href="https://loadbalance-amber.vercel.app/demo"><img src="https://img.shields.io/badge/Interactive%20Demo-Try%20Demo-2563eb?style=for-the-badge" alt="Interactive Demo"></a>
 </p>
 
-![CI](https://github.com/PuretiKushal/LoadBalance/actions/workflows/ci.yml/badge.svg)
-
 ## About the Project
 
 Academic scheduling involves more than assigning courses to periods. Departments also need to account for faculty qualifications, availability, workload limits, timetable conflicts, and changes caused by leave or other requests.
@@ -82,87 +80,9 @@ The demo uses local sample data and does not require an account. It does not con
 | Document generation | ReportLab, python-pptx |
 | Deployment | Vercel (web application), Render (Python optimizer service) |
 
-## Running Locally
-
-### Requirements
-- Node.js 22.x and npm
-- Python 3.11
-- A Supabase project for authenticated application workflows
-
-### Web application
-
-```bash
-git clone https://github.com/PuretiKushal/LoadBalance.git
-cd LoadBalance
-npm ci
-cp .env.example .env.local
-```
-
-Configure the environment variables in `.env.local`:
-
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable/anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service-role key |
-| `OPTIMIZER_SERVICE_URL` | URL of the Python optimizer service |
-| `OPTIMIZER_API_KEY` | Shared secret for requests to the optimizer |
-| `GROQ_API_KEY` | Optional server-side key for AI-assisted features |
-
-Start the web application:
-
-```bash
-npm run dev
-```
-
-### Python optimizer service
-
-In a separate terminal:
-
-```bash
-cd optimizer-service
-python -m venv .venv
-```
-
-Activate the virtual environment, install dependencies, and start the API:
-
-```bash
-# macOS / Linux
-source .venv/bin/activate
-
-# Windows PowerShell
-.venv\\Scripts\\Activate.ps1
-
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-```
-
-Set `OPTIMIZER_API_KEY` in the optimizer service environment to the same secret used by the web application, and set `OPTIMIZER_SERVICE_URL=http://127.0.0.1:8000` in `.env.local`.
-
-## Tests and CI
-
-Run the web checks from the repository root:
-
-```bash
-npm run typecheck
-npm run test:scheduling
-npm run build
-```
-
-Run the optimizer tests from `optimizer-service/`:
-
-```bash
-python test_solver.py
-python test_exports.py
-python test_api_auth.py
-```
-
-The GitHub Actions workflow runs web and optimizer checks, dependency auditing, and PostgreSQL integration and concurrency tests for timetable decisions.
-
 ## Security
 
 - Supabase Row Level Security and server-side role and department checks protect application data.
-- Keep `SUPABASE_SERVICE_ROLE_KEY`, `OPTIMIZER_API_KEY`, and `GROQ_API_KEY` on the server. Never expose secret keys through `NEXT_PUBLIC_` variables.
 - The optimizer API requires a shared key for optimization and export endpoints.
 - Timetable decisions are validated and committed through database-side operations designed to handle competing requests safely.
 
