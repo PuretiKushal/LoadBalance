@@ -82,8 +82,8 @@ jobs:
             -f supabase/migrations/0001_init.sql \
             -f supabase/migrations/0002_rls.sql \
             -f supabase/tests/decision_seed.sql \
-            -f supabase/migrations/0004_security_and_department_scoping.sql \
-            -f supabase/migrations/0005_private_rls_helpers_and_fk_indexes.sql \
+            -f supabase/migrations/20261214083454_security_and_department_scoping.sql \
+            -f supabase/migrations/20261214083643_private_rls_helpers_and_fk_indexes.sql \
             -f supabase/migrations/20261214132431_optimize_rls_auth_initplan.sql \
             -f supabase/migrations/20261214140115_consolidate_overlapping_rls_policies.sql \
             -f supabase/migrations/20261214144129_notification_read_tracking.sql \
